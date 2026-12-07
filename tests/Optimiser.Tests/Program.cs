@@ -783,6 +783,10 @@ Check(Health.Score(healthy) == 100 && Health.Score(poorly) < 20 && Health.Items(
 Check(Health.Items(null, DateTime.Now, 0, 0, 0, null, false, DateTime.Now, "560.94", "566.36")[0].Points == 0
       && Health.Items(null, DateTime.Now.AddDays(-400), 0, 0, 0, null, false, DateTime.Now, "566.36", "566.36")[0].Points == 20,
       "health score: the driver counts against Nvidia's newest when that's known, not its age");
+Check(Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 1, ramSlots: 2)[0] is { Name: "Memory", Points: 0 }
+      && Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 2, ramSlots: 2)[0].Points == 15
+      && Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 1, ramSlots: 1).Count == 1,
+      "health score: one stick with a free slot is flagged as single-channel; soldered or single-slot memory isn't");
 
 // Nvidia driver: Windows' version number, Nvidia's product list and its newest driver.
 Check(NvidiaDrivers.Installed("32.0.15.6636") == "566.36" && NvidiaDrivers.Installed("31.0.15.0612") == "506.12" && NvidiaDrivers.Installed("odd") == null,

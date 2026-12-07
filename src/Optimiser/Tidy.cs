@@ -8,7 +8,7 @@ namespace Optimiser;
 // One part of the health score: points out of a maximum, and what it found.
 public record HealthItem(string Name, int Points, int Max, string Detail);
 
-// The Dashboard's health score: temperatures, whether the Nvidia driver is the newest, startup apps, free disk space and Windows updates.
+// The Dashboard's health score: temperatures, whether the Nvidia driver is the newest, memory channels, startup apps, free disk space and Windows updates.
 // Each part only counts when this PC has it, so a desktop without an Nvidia GPU isn't marked down for its driver.
 public static class Health
 {
@@ -16,7 +16,7 @@ public static class Health
 
     // The facts are passed in, so the scoring can be checked without this PC's numbers.
     public static List<HealthItem> Items(double? hottest, DateTime? driver, int startupApps, double freeGb, double totalGb, int? updates, bool restart, DateTime now,
-        string? installed = null, string? latest = null)
+        string? installed = null, string? latest = null, int ramSticks = 0, int ramSlots = 0)
     {
         var items = new List<HealthItem>();
         if (hottest is { } t)
@@ -32,6 +32,12 @@ public static class Health
             items.Add(new("Nvidia driver", days <= 90 ? 20 : days <= 180 ? 10 : 0, 20,
                 days <= 90 ? $"From {d:MMMM yyyy}, recent enough." : $"From {d:MMMM yyyy}. The NVIDIA App updates it in a couple of clicks."));
         }
+        // One stick with a slot free means single-channel: half the memory bandwidth, which costs FPS in CPU-heavy games.
+        if (ramSticks == 1 && ramSlots >= 2)
+            items.Add(new("Memory", 0, 15, $"One stick in 1 of {ramSlots} slots, so it runs single-channel at half the speed it could. "
+                + "A second stick of the same speed and size in the empty slot makes it dual-channel."));
+        else if (ramSticks >= 2)
+            items.Add(new("Memory", 15, 15, $"{ramSticks} sticks, so it runs dual-channel."));
         items.Add(new("Startup apps", startupApps <= 5 ? 20 : startupApps <= 10 ? 10 : 0, 20,
             $"{startupApps} start with Windows." + (startupApps > 5 ? " Stop the ones you don't need at the bottom of the Optimisations page." : "")));
         if (totalGb > 0)
@@ -54,7 +60,8 @@ public static class Health
         bool restart;
         using (var k = Reg.Open(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")) restart = k != null;
         return Items(Heat.Hottest(), App.Hardware?.NvidiaDriverDate, startups, drive.AvailableFreeSpace / 1e9, drive.TotalSize / 1e9,
-            PendingUpdates(), restart, DateTime.Now, App.Hardware?.NvidiaDriverVersion, NvidiaDrivers.Latest);
+            PendingUpdates(), restart, DateTime.Now, App.Hardware?.NvidiaDriverVersion, NvidiaDrivers.Latest,
+            App.Hardware?.RamSticks ?? 0, App.Hardware?.RamSlots ?? 0);
     }
 
 

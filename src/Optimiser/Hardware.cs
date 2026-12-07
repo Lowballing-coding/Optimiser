@@ -7,7 +7,7 @@ namespace Optimiser;
 // What the app found on this PC. Tweaks use the flags at the bottom to decide whether they apply.
 public record Hardware(string Cpu, int PCores, int ECores, int Threads, string[] Gpus, double RamGb,
                        string Maker, string Model, bool IsLaptop, DateTime? NvidiaDriverDate = null,
-                       string? NvidiaGpu = null, string? NvidiaDriverVersion = null)
+                       string? NvidiaGpu = null, string? NvidiaDriverVersion = null, int RamSticks = 0, int RamSlots = 0)
 {
     public bool HasNvidia => Gpus.Any(g => g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
     public bool HasDedicatedGpu => Gpus.Any(IsDedicated);
@@ -26,7 +26,8 @@ public record Hardware(string Cpu, int PCores, int ECores, int Threads, string[]
 
     public static Hardware Detect()
     {
-        var installed = All("Win32_PhysicalMemory", "Capacity").Sum(long.Parse);
+        var sticks = All("Win32_PhysicalMemory", "Capacity");
+        var installed = sticks.Sum(long.Parse);
         if (installed == 0) installed = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         var (p, e) = CoreCounts();
         var (gpu, date, version) = NvidiaDriver();
@@ -38,7 +39,8 @@ public record Hardware(string Cpu, int PCores, int ECores, int Threads, string[]
             Maker: First("Win32_ComputerSystem", "Manufacturer"),
             Model: First("Win32_ComputerSystem", "Model"),
             IsLaptop: IsPortable(),
-            NvidiaDriverDate: date, NvidiaGpu: gpu, NvidiaDriverVersion: version);
+            NvidiaDriverDate: date, NvidiaGpu: gpu, NvidiaDriverVersion: version,
+            RamSticks: sticks.Length, RamSlots: All("Win32_PhysicalMemoryArray WHERE Use = 3", "MemoryDevices").Sum(int.Parse));
     }
 
     // The Nvidia GPU's name, its driver's date and its version as Nvidia writes it ("566.36").
