@@ -1216,7 +1216,7 @@ public partial class MainWindow : Window
         }
         if (Taskbar.GetId(new WindowInteropHelper(this).Handle) != Taskbar.AppId) Environment.Exit(3); // CI fails the run
         HealthScore.Text = "72";
-        HealthList.ItemsSource = Health.Items(91, new DateTime(2026, 6, 3), 12, 61, 951, 0, true, new DateTime(2026, 11, 25)).Select(i => new HealthRow(i)).ToList();
+        HealthList.ItemsSource = Health.Items(91, new DateTime(2026, 6, 3), 12, 61, 951, 0, true, new DateTime(2026, 11, 25), ramSticks: 1, ramSlots: 2).Select(i => new HealthRow(i)).ToList();
         CleanList.ItemsSource = new List<CleanRow>
         {
             new(new(Cleanup.Spots()[0], [.. Enumerable.Repeat("x", 1843)], 2_684_354_560)),
