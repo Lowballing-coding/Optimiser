@@ -1307,6 +1307,10 @@ public partial class MainWindow : Window
         ShotTrainer.ShowSample();
         TrainerNav.IsChecked = true;
         await Save("Shot Trainer running");
+        ShotTrainer.ShowPracticeSample();
+        await Save("Shot Trainer practice");
+        ShotTrainer.ShowCoachSample();
+        await Save("Shot Trainer coach");
         ShotTrainer.ShowLibrarySample();
         await Save("Shot Trainer library");
         ShotTrainer.ShowClipsSample();

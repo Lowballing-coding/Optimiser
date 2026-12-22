@@ -718,6 +718,126 @@ File.WriteAllText(Path.Combine(Training.EpicManifests, "fn.item"), """{"AppName"
 Check(!Training.GameUpdating(), "installed Rocket League, another game updating: not updating");
 File.Move(Path.Combine(Training.EpicManifests, "rl.item"), Path.Combine(Training.EpicManifests, "Pending", "rl.item"));
 Check(Training.GameUpdating(), "Rocket League's manifest in Pending: updating");
+Training.EpicInstalls = Path.Combine(temp, "installations.jsonl");
+Check(Training.EpicInstall() == null, "no installs log from Epic's new launcher: Rocket League isn't in it");
+string[] installs =
+[
+    """{"version":1,"entries":3}""", """{"installationId":"f","artifactId":"Fortnite","complete":false}""",
+    """{"installationId":"r","artifactId":"Sugar","complete":false,"dir":"C:\\old"}""", """{"installationId":"r","artifactId":"Sugar","complete":true,"dir":"C:\\rl"}""",
+];
+File.WriteAllLines(Training.EpicInstalls, installs);
+Check(Training.EpicInstall()?["dir"]?.ToString() == @"C:\rl" && !Training.GameUpdating(), "Epic's new launcher: the last line about Rocket League counts, over the old manifests");
+File.WriteAllLines(Training.EpicInstalls, installs[..3]);
+Check(Training.GameUpdating(), "Epic's new launcher: an incomplete install is updating");
+File.WriteAllLines(Training.EpicInstalls, [.. installs, """{"installationId":"r","deleted":true}"""]);
+Check(Training.EpicInstall() == null, "Epic's new launcher: a removed install is gone");
+File.Delete(Training.EpicInstalls);
+
+Check(Drills.Packs.All(p => p.Code != null && Drills.Code(p.Code) == p.Code && Drills.Skills.Contains(p.Skill) && p.Level is >= 1 and <= 4)
+      && Drills.Packs.DistinctBy(p => p.Code).Count() == Drills.Packs.Length, "every built-in pack has a well-formed code of its own, a skill and a level");
+Check(Drills.Code(" a503264c a7eb-d282 ") == "A503-264C-A7EB-D282" && Drills.Code("A503-264C-A7EB") == null && Drills.Code("A503-264C-A7EB-D28;") == null,
+      "a typed pack code is tidied, and anything else is refused");
+var warm = Bakkes.Tko(1);
+string[] goals = ["Shooting", "Aerials", "Defence"];
+var session = Drills.Plan(45, 2, warm, goals, "Defence", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
+Check(session.Count == 6 && session.Sum(p => p.Minutes) == 45 && session[0].Drill == warm && session[1].Drill is { Skill: "Defence", Level: 2 }
+      && session[2].Drill.Skill == "Aerials" && session[3].Drill.Skill == "Shooting" && !goals.Contains(session[4].Drill.Skill),
+      "a session: warm up, the goal missed most, the goals practised least this week, then other skills");
+Check(Drills.Plan(15, 4, null, goals, "Kickoffs", new Dictionary<string, int>(), DateTime.Today) is [{ Minutes: 8, Drill.Skill: "Shooting" }, { Minutes: 7 }],
+      "a short session without TKO's plugin still adds up, and a weak skill that isn't a goal waits");
+var practised = Drills.Logged(["2026-01-01|Aerials|10", "2026-12-15|Aerials|10", "2026-12-20|Aerials|5"], new DateTime(2026, 12, 22), "Aerials", 7);
+Check(practised.Length == 3 && Drills.Week(practised, new DateTime(2026, 12, 22))["Aerials"] == 12 && Drills.Logged(practised, DateTime.Today, "Aerials", 0) == practised,
+      "practice adds up over the last 7 days, and old days are dropped");
+Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting" && Drills.SkillOf("8. Pop and air dribble") == "Pop-ups",
+      "bot shots map to a skill");
+
+// Two matches as the Stats API sends them, one message straight after another, with Data as text or not.
+static string Message(string name, string data, bool asText = true) =>
+    $$"""{"Event":"{{name}}","Data":{{(asText ? System.Text.Json.JsonSerializer.Serialize(data) : data)}}}""";
+static string Update(int goals, int shots, int theirs, bool replay = false) => $$$"""
+    {"MatchGuid":"A","Players":[{"Name":"Me","PrimaryId":"Epic|abcdef12|0","Shortcut":1,"TeamNum":1,"Goals":{{{goals}}},"Shots":{{{shots}}},"Saves":2},
+    {"Name":"You","PrimaryId":"Epic|99999999|0","Shortcut":2,"TeamNum":0,"Goals":{{{theirs}}},"Shots":4,"Saves":1}],
+    "Game":{"bReplay":{{{(replay ? "true" : "false")}}},"Teams":[{"TeamNum":0,"Score":{{{theirs}}}},{"TeamNum":1,"Score":{{{goals}}}}]}}
+    """;
+static string Hit(string who, int z, int x = 0) => $$$"""{"Players":[{"Name":"{{{who}}}","Shortcut":{{{(who == "Me" ? 1 : 2)}}},"TeamNum":{{{(who == "Me" ? 1 : 0)}}}}],"Ball":{"Location":{"X":{{{x}}},"Y":-1700,"Z":{{{z}}} } } }""";
+static List<Played> Followed(params string[] messages)
+{
+    List<Played> found = [];
+    Coach.Follow(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(string.Concat(messages))), "abcdef12", found.Add).Wait();
+    return found;
+}
+var online = Followed(Message("MatchCreated", """{"MatchGuid":"A"}"""), Message("UpdateState", Update(0, 0, 0)),
+    Message("BallHit", Hit("Me", 120)), Message("BallHit", Hit("Me", 700)), Message("BallHit", Hit("Me", 800)), // one pop-up, one aerial
+    Message("BallHit", Hit("You", 900, 4000)), Message("BallHit", Hit("You", 900)), // on the wall, then an aerial
+    Message("UpdateState", Update(1, 2, 1, replay: true)), Message("BallHit", Hit("You", 900)), "{\"Event\":\"Odd\",\"Data\":7}",
+    Message("UpdateState", Update(1, 3, 1), asText: false), Message("MatchEnded", """{"MatchGuid":"A","WinnerTeamNum":1}"""), Message("UpdateState", Update(2, 4, 1)),
+    Message("UpdateState", Update(2, 4, 1)), Message("MatchDestroyed", """{"MatchGuid":"A"}"""));
+Check(online is [{ Won: true, For: 2, Against: 1, Size: 1 } one] && one.Me == new Tally(2, 4, 2, 1, 1) && one.Others == new Tally(1, 4, 1, 1, 0),
+      "an online match is saved once, with its last numbers, aerials and pop-ups, and without what happens in replays");
+Check(Followed(Message("UpdateState", Update(1, 1, 0)), Message("MatchEnded", """{"MatchGuid":"","WinnerTeamNum":1}"""), Message("UpdateState", Update(1, 1, 0))).Count == 0
+      && Followed(Message("UpdateState", Update(1, 1, 0)), Message("MatchEnded", """{"MatchGuid":"A","WinnerTeamNum":-1}""")).Count == 0,
+      "matches against bots and ones with no result aren't counted");
+List<Played> five = [.. Enumerable.Repeat(new Played(DateTime.Today, 2, true, 3, 1, new(1, 3, 2, 1, 0), new(3, 9, 6, 6, 3)), 5)];
+Check(Coach.WeakSkill(five, ["Shooting", "Aerials", "Defence"]) == "Aerials" && Coach.WeakSkill(five, ["Pop-ups", "Aerials"]) == "Pop-ups"
+      && Coach.WeakSkill(five, ["Defence"]) == null && Coach.WeakSkill([.. five.Take(4)], ["Aerials"]) == null,
+      "the coach picks the goal furthest behind the other players, once there are 5 matches");
+Check(System.Text.Json.JsonSerializer.Deserialize<Played>(System.Text.Json.JsonSerializer.Serialize(five[0])) == five[0], "a match reads back as it was saved");
+Check(Coach.PlayerId("Log: Command line: -AUTH_TYPE=x -epicuserid=abcdef1234 -epiclocale=en") == "abcdef1234" && Coach.PlayerId("nothing") == null && Coach.PlayerId(null) == null,
+      "your player id comes from the game's log");
+Check(Coach.IsOn("Port=49123\r\nPacketSendRate=10\r\n") && !Coach.IsOn("; PacketSendRate=10\nPacketSendRate=0") && !Coach.IsOn(null), "the Stats API is on only with a send rate");
+
+Bakkes.Folder = Path.Combine(temp, "bakkesmod");
+Check(!Bakkes.Installed && Bakkes.TkoRuns().Count == 0 && !Bakkes.Send(["load_freeplay"]).Result, "no BakkesMod: not installed, no runs, nothing sent");
+Directory.CreateDirectory(Path.Combine(Bakkes.Folder, "cfg"));
+Directory.CreateDirectory(Path.Combine(Bakkes.Folder, "data", "TKOAirRollPractice"));
+var allowed = Path.Combine(Bakkes.Folder, "data", "rcon_commands.cfg");
+File.WriteAllLines(allowed, ["sendback", "rcon_refresh_allowed"]);
+Bakkes.Allow(Bakkes.Used);
+Bakkes.Allow(Bakkes.Used);
+Check(File.ReadAllLines(allowed) is ["sendback", "rcon_refresh_allowed", "load_training", ..] && File.ReadAllLines(allowed).Length == Bakkes.Used.Length + 1,
+      "BakkesMod's list keeps what's there and gets each command once");
+File.WriteAllLines(Path.Combine(Bakkes.Folder, "data", "TKOAirRollPractice", "sessions.csv"),
+    ["utc,outcome,difficulty,seed,targets,judged,score,accuracy_percent,best_combo,perfect,great,good,miss,hitches",
+     "2026-12-09T17:03:41Z,stopped,Easy,1,128,6,1681,93.36,6,3,3,0,0,0", "2026-12-09T17:07:34Z,complete,Medium,2,32,32,4590,47.81,7,1,5,14,12,0"]);
+Check(Bakkes.TkoRuns() is [{ Difficulty: "Medium", Accuracy: 47.81, BestCombo: 7 }], "TKO's runs are read, without the ones stopped early");
+var mods = Path.Combine(temp, "rl", "TAGame", "CookedPCConsole", "mods", "LethIceRings_1.0.0");
+Directory.CreateDirectory(mods);
+File.WriteAllText(Path.Combine(mods, "LethIceRings.upk"), "");
+File.WriteAllText(Path.Combine(mods, "..", "Labs_Utopia_P.upk"), "");
+Check(Bakkes.Maps(Path.Combine(temp, "rl"), temp) is [{ Name: "Ice Rings", Commands: [var load] }] && load.EndsWith("/LethIceRings.upk\"") && !load.Contains('\\'),
+      "custom maps are found, without the game's own");
+
+// A stand-in for BakkesMod's console: takes the password, then keeps what it's sent.
+using (var listener = new System.Net.HttpListener())
+{
+    using var free = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); // Windows picks a port nothing uses
+    free.Start();
+    var port = ((System.Net.IPEndPoint)free.LocalEndpoint).Port;
+    free.Stop();
+    listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+    listener.Start();
+    File.WriteAllText(Path.Combine(Bakkes.Folder, "cfg", "config.cfg"), $"rcon_port \"{port}\" //\r\nrcon_password \"secret\" //\r\n");
+    List<string> heard = [];
+    async Task Answer()
+    {
+        var socket = (await (await listener.GetContextAsync()).AcceptWebSocketAsync(null)).WebSocket;
+        var buffer = new byte[1000];
+        while (await socket.ReceiveAsync(buffer, default) is { MessageType: System.Net.WebSockets.WebSocketMessageType.Text } got)
+        {
+            heard.Add(System.Text.Encoding.UTF8.GetString(buffer, 0, got.Count));
+            if (heard[^1] == "load_freeplay") File.AppendAllText(Path.Combine(Bakkes.Folder, "bakkesmod.log"), "[AuthorativeSoccarMod] User is in freeplay\n");
+            if (heard.Count == 1)
+                await socket.SendAsync(System.Text.Encoding.UTF8.GetBytes(heard[0] == "rcon_password \"secret\"" ? "authyes" : "authno"),
+                    System.Net.WebSockets.WebSocketMessageType.Text, true, default);
+        }
+    }
+    File.WriteAllText(Path.Combine(Bakkes.Folder, "bakkesmod.log"), "started\n");
+    var answering = Answer();
+    var sending = DateTime.Now;
+    Check(Bakkes.Send(["load_freeplay", "wait freeplay", "wait 0", "tkoar_start"]).Result && DateTime.Now - sending < TimeSpan.FromSeconds(15) && answering.Wait(5000) && heard is [_, "load_freeplay", "tkoar_start"],
+          "commands reach BakkesMod's console in order, after its password");
+}
+
 Check(Training.Clips().Count == 0, "no clips folder: no clips");
 Directory.CreateDirectory(Training.ClipsFolder);
 var older = Path.Combine(Training.ClipsFolder, "older.mp4");

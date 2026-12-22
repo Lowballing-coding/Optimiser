@@ -57,6 +57,7 @@ public sealed class GameWatcher : IDisposable
         mode = SavedMode;
         starts.Start();
         stops.Start();
+        _ = Coach.Watch(); // Rocket League may be open already
         lock (running) Sync();
     }
 

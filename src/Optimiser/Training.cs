@@ -333,8 +333,9 @@ public static class Training
     {
         if (!Path.GetFileName(exe).Equals("RocketLeague.exe", StringComparison.OrdinalIgnoreCase)) return;
         lock (games) games.Add(pid);
+        _ = Coach.Watch();
         OpenShift();
-        if (Settings.Get(WithGameSetting, false) && Installed && !Running && !Leaving) Start();
+        if (Settings.Get(WithGameSetting, false) && Installed && !Running && !Leaving && !Bakkes.Active) Start();
     }
 
     // leave.bat (Leave training) reopens Rocket League without RLBot, and marks that here so this doesn't start
@@ -369,6 +370,7 @@ public static class Training
         {
             lock (games) if (games.Count > 0) return;
             CloseShift();
+            Bakkes.OnGameClosed();
         });
     }
 
@@ -408,8 +410,12 @@ public static class Training
 
     static void CloseShift()
     {
-        if (!Settings.Get(ShiftSetting, false)) return;
-        foreach (var p in Process.GetProcessesByName("Shift"))
+        if (Settings.Get(ShiftSetting, false)) Close("Shift");
+    }
+
+    public static void Close(string process)
+    {
+        foreach (var p in Process.GetProcessesByName(process))
             using (p)
             {
                 try
@@ -422,11 +428,37 @@ public static class Training
 
     public static string EpicManifests = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
+    public static string EpicInstalls = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2", "installations.jsonl");
 
-    // While Epic patches Rocket League ("Sugar"), its install manifest moves to Manifests\Pending and is marked incomplete.
-    // Epic then refuses to launch the game, so starting training would look like nothing happened.
+    // Rocket League ("Sugar") in the installs log of Epic's new launcher (December 2026), or null. Each change adds a
+    // line, so the last one about it counts; a removal only names the install.
+    public static JsonObject? EpicInstall()
+    {
+        JsonObject? found = null;
+        try
+        {
+            using var file = new StreamReader(new FileStream(EpicInstalls, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            while (file.ReadLine() is { } line)
+            {
+                try
+                {
+                    if (JsonNode.Parse(line) is not JsonObject j) continue;
+                    if (j["artifactId"]?.ToString() == "Sugar") found = j;
+                    if (Flag(j, "deleted", false) && j["installationId"]?.ToString() == found?["installationId"]?.ToString()) found = null;
+                }
+                catch (JsonException) { } // the line being written
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return found;
+    }
+
+    // While Epic patches Rocket League, its install is marked incomplete (and in the old launcher its manifest moves to
+    // Manifests\Pending). Epic then refuses to launch the game, so starting training would look like nothing happened.
     public static bool GameUpdating()
     {
+        if (EpicInstall() is { } install) return !Flag(install, "complete", true);
         try
         {
             return Directory.EnumerateFiles(EpicManifests, "*.item", System.IO.SearchOption.AllDirectories).Any(file =>

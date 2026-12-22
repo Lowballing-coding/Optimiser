@@ -7,7 +7,7 @@ A personal Windows WPF app (.NET 10, `net10.0-windows`) that tunes Peter's MSI R
 Development happens on macOS with no .NET SDK, and the app needs Windows anyway. GitHub Actions (`.github/workflows/build.yml`, `windows-latest`) is the only way to check a change:
 1. Push a branch and open a PR. CI runs the self-checks, publishes `Optimiser.exe` and runs `Optimiser.exe --snapshot` to take a picture of every page.
 2. The snapshots are force-pushed to the `snapshots` branch. Fetch that branch and look at the PNGs to check UI changes.
-3. CI expects exactly 30 snapshots. Adding or removing a page means updating that count in `build.yml`.
+3. CI expects exactly 32 snapshots. Adding or removing a page means updating that count in `build.yml`.
 4. Merging to `main` publishes the `latest` GitHub release. The app's update check reads the release title, and the commit message becomes "What's new".
 
 If a run sits queued and GitHub refuses to cancel it, start a fresh one with `gh api -X POST repos/Lowballing-coding/Optimiser/actions/workflows/build.yml/dispatches -f ref=<branch>`.
@@ -32,6 +32,7 @@ Don't call a change done until CI is green and, for UI changes, you've looked at
 - Lighting sent straight to a device (`Redragon` and `MsiLights` in `Rgb.cs`; Peter approved 2026-12-22, with safety layers for the MSI lights): match the exact USB ID, firmware and message sizes first (`HidPart`), because boards sharing 258A:0049 use different commands and wrong ones have bricked them. The Redragon only ever gets its colour frame (0x08), never 0x05 or 0x06. The MSI lights only get messages that pass `MsiLights.Safe`: colour tables (0x0E steady or streamed) and streamed colours (0x0C), which is how the sweep moves. Never 0x0B effects (a malformed one kills the keyboard backlight for good) or 0x09 (save), and never while GG or Mystic Light's LEDKeeper is running. Peter has no Razer lighting any more, so it was removed (2026-12-22).
 - GhostDeck is MIT up to v1.34.x and GPL from v1.35.0: only copy code from v1.34.0, and keep THIRD-PARTY-NOTICES.md.
 - The app runs as administrator. Be conservative with anything that writes to the registry, services, power plans or the GPU.
+- Rocket League (`Bakkes.cs`): BakkesMod works only with the game started without Easy Anti-Cheat, where online play is off. Never open BakkesMod or send it anything while anti-cheat is running, and never automate online matches. Epic's links refuse `-noeac`, so starting that way is a click Peter makes in Epic. BakkesMod runs only the console commands listed in `data\rcon_commands.cfg`. Learning from online matches (`Coach.cs`) only listens to the game's official Stats API on this PC (TCP 49123); never send it anything, and never open or read the game's process.
 - Commit and PR titles are short, plain-English descriptions of what changed for the user, prefixed by the area when it fits (`Shot Trainer: ...`, `Clips: ...`). British English in the UI.
 - Update the README when a feature visible to the user changes.
 
