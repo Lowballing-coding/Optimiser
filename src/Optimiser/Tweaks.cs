@@ -56,9 +56,9 @@ public static class Tweaks
         {
             Name = "Extreme Performance mode",
             Group = BiggestWins,
-            Description = "MSI's Extreme Performance mode raises the CPU and GPU power limits. Switch it on the Laptop page if "
-                        + "Optimiser knows your laptop's modes, or in MSI Center if not. It isn't counted in your score.",
-            AppliesTo = hw => hw.IsMsi,
+            Description = "MSI's Extreme Performance mode raises the CPU and GPU power limits. Optimiser doesn't know this laptop's "
+                        + "modes, so switch it in MSI Center. It isn't counted in your score.",
+            AppliesTo = hw => hw.IsMsi && !Msi.Known, // else the switch below does it
             IsOn = () => false,
             CountsToScore = false,
             ButtonText = "Open MSI Center",
@@ -86,6 +86,27 @@ public static class Tweaks
             {
                 Settings.Set(GameWatcher.DesktopHzSetting, false);
                 GameWatcher.FullRates();
+            },
+        },
+        new()
+        {
+            Name = "Extreme Performance while gaming",
+            Group = WhileGaming,
+            Description = "Switches the laptop to MSI's Extreme Performance mode while a game from the Games list runs, which raises the "
+                        + "CPU and GPU power limits, then goes back to the mode it was in. The fans get louder while you play. It "
+                        + "leaves the mode alone on battery, and if you pick another one on the Laptop page mid-game, yours stays.",
+            AppliesTo = hw => hw.IsMsi && Msi.Known,
+            IsOn = () => Settings.Get(Fans.GamingSetting, false),
+            CountsToScore = false, // louder, so it's up to you
+            TurnOn = () =>
+            {
+                Settings.Set(Fans.GamingSetting, true);
+                App.Watcher?.ApplyRates();
+            },
+            TurnOff = () =>
+            {
+                Settings.Set(Fans.GamingSetting, false);
+                Fans.ForGame(false);
             },
         },
         new()

@@ -55,7 +55,7 @@
           <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
                      Margin="0,0,0,0" Text="It only moves clock speeds through Nvidia's driver. Voltage and power stay at the laptop's own limits, so the GPU can't draw more than it was built for." />
           <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
-                     Margin="0,8,0,0" Text="Steps are small: 30 MHz on the core and 100 MHz on the memory, never past +180 and +800." />
+                     Margin="0,8,0,0" Text="Steps are small: 30 MHz on the core and 100 MHz on the memory, never past +180 and +800. Nvidia counts memory at its data rate, so +800 here is +400 in MSI Afterburner." />
           <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
                      Margin="0,8,0,0" Text="Each step has to make no wrong answers, keep the driver running and not get slower. The first one that fails ends the search, and Optimiser backs off a step below the last good one for headroom." />
           <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"

@@ -160,7 +160,7 @@ public partial class App : Application
     static async void RestoreLaptop()
     {
         await Task.Delay(TimeSpan.FromSeconds(Environment.TickCount64 < 180_000 ? 60 : 6));
-        try { await Task.Run(Fans.Restore); }
+        try { await Task.Run(() => Fans.Restore(Watcher?.FullRate == true)); }
         catch (Exception e) { Notify($"Couldn't put your laptop mode back. {e.Message}", Forms.ToolTipIcon.Warning); }
     }
 

@@ -142,6 +142,31 @@ File.WriteAllText(Path.Combine(epic, "c.item"), """{ "DisplayName": "Half writ""
 File.WriteAllText(Path.Combine(epic, "d.item"), """{ "DisplayName": "Odd", "InstallLocation": "", "AppCategories": "games" }""");
 Check(Games.Epic(epic).Select(g => g.Name).SequenceEqual(["Fortnite"]), "Epic games found, apps and broken or odd manifests skipped");
 
+var epicLog = Path.Combine(temp, "installations.jsonl");
+File.WriteAllLines(epicLog, ["""{"version":1,"entries":4}""",
+    """{"installationId":"a","dir":"C:\\Games\\Old","artifactId":"SelfTest","complete":true}""",
+    """{"installationId":"b","dir":"C:\\Games\\Gone","artifactId":"Gone","complete":true}""",
+    """{"installationId":"a","dir":"C:/Games/rocketleague","artifactId":"SelfTest","complete":true}""",
+    """{"installationId":"b","deleted":true}""",
+    """{"installationId":"c","dir":"C:\\Games\\rocketleague","artifactId":"Dlc","parentInstallationId":"a"}""",
+    """{"installationId":"d","dir":"C:\\","artifactId":"Odd"}""", "{ half"]);
+Check(Games.EpicV2(epicLog).SequenceEqual([new Game("rocketleague", @"C:\Games\rocketleague", "Epic Games")]) && Games.EpicV2(epicLog + "x").Count == 0,
+      "the new Epic launcher's log: the last line for each install counts, without add-ons, removed games or a whole drive");
+using (var k = Registry.CurrentUser.CreateSubKey(sub + @"\Store\1"))
+{
+    k.SetValue("path", "C:/Games/Witcher/");
+    k.SetValue("gameName", "The Witcher");
+}
+using (var k = Registry.CurrentUser.CreateSubKey(sub + @"\Store\2"))
+{
+    k.SetValue("path", @"C:\Games\Witcher");
+    k.SetValue("dependsOn", "1");
+}
+using (var k = Registry.CurrentUser.CreateSubKey(sub + @"\Store\3")) k.SetValue("path", Environment.SystemDirectory);
+Check(Games.FromRegistry(key + @"\Store", "path", "gameName", "GOG").SequenceEqual([new Game("The Witcher", @"C:\Games\Witcher", "GOG")])
+      && Games.FromRegistry(key + @"\Store", "path", null, "GOG")[0].Name == "Witcher" && Games.FromRegistry(key + @"\None", "path", null, "GOG").Count == 0,
+      "GOG, EA and Ubisoft games found from their registry keys, without add-ons or Windows' own folders");
+
 List<Game> library = [new("Hades", @"C:\Games\Hades", "Steam")];
 Check(Games.ForExe(@"C:\Games\Hades\x64\Hades.exe", library)?.Name == "Hades", "a game's program is matched to the game");
 Check(Games.ForExe(@"C:\Games\Hades II\Hades2.exe", library) == null, "a folder with a longer name isn't");
@@ -318,6 +343,18 @@ using (var k = Registry.CurrentUser.CreateSubKey(runKey))
     k.DeleteValue("OptimiserSelfTest");
     k.DeleteValue("OptimiserSelfTestWindows");
 }
+const string storeApp = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\Optimiser.SelfTest_abc";
+using (var k = Registry.CurrentUser.CreateSubKey(storeApp + @"\Startup")) k.SetValue("State", 2, RegistryValueKind.DWord);
+try
+{
+    var storeTweak = StartupApps.Tweak(backup, StartupApps.Find().Single(a => a.Name == "SelfTest"));
+    Check(!storeTweak.IsOn(), "a Store app that starts with Windows is listed");
+    storeTweak.TurnOn!();
+    Check(storeTweak.IsOn() && Registry.GetValue($@"HKEY_CURRENT_USER\{storeApp}\Startup", "State", null) is 1, "stopping it marks it stopped by you");
+    storeTweak.TurnOff!();
+    Check(!storeTweak.IsOn() && Registry.GetValue($@"HKEY_CURRENT_USER\{storeApp}\Startup", "State", null) is 2, "and undo puts it back");
+}
+finally { Registry.CurrentUser.DeleteSubKeyTree(storeApp); }
 
 // Updates: reads the version from the release title and only offers this repo's own download.
 const string release = """
@@ -857,7 +894,8 @@ Check(Heat.ParseFans([1, 0x00, 0xB5, 0x00, 0x00, 0, 0, 0, 0]) is [2651, 0] && He
       "MSI fan readings: 480,000 / reading, a stopped fan is 0, a failed read is nothing");
 Check(Heat.FansLag([(80, 2000), (82, 2000), (84, 2050), (85, 2000), (86, 2000)]) && !Heat.FansLag([(80, 2000), (82, 2400), (84, 2800), (85, 3200), (86, 3600)])
       && !Heat.FansLag([(60, 0), (62, 0), (64, 0), (65, 0), (66, 0)]), "fans lag when it heats up past 80 °C and they don't speed up");
-Check(Heat.Zones() is var zones && zones.All(z => z.Celsius is > 15 and < 115), "thermal zones read, or none on a VM");
+Check(Heat.Hottest([new("TZ00", 95), new("CPU", 61), new("GPU", 55)]) is { Name: "CPU" } && Heat.Hottest([new("TZ00", 95), new("TZ01", 48)]) is { Name: "TZ00" }
+      && Heat.Hottest([]) == null, "a stuck Windows sensor doesn't count where MSI's own CPU and GPU sensors answer");
 var (busy, top) = Heat.TopProcesses(TimeSpan.FromMilliseconds(300));
 Check(busy is >= 0 and <= 100 && top.Length <= 5, "the busiest processes over a moment");
 
@@ -912,6 +950,29 @@ Check(ec[Msi.Fans] == Msi.Auto, "closing Optimiser takes the curve off");
 (ec[Msi.Power], ec[Msi.Fans]) = (0xC1, 0x0D); // a restart
 Fans.Restore();
 Check(Msi.Current() is (LaptopMode.Extreme, true), "and the mode and curve come back after a restart");
+
+// Extreme Performance while gaming, and the way back.
+Fans.UseMode(LaptopMode.Silent);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Silent, false), "a game leaves the mode alone with the switch off");
+Settings.Set(Fans.GamingSetting, true);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Extreme, false) && Settings.GetText(Fans.ModeSetting) == "Silent", "a game brings Extreme Performance on without changing your pick");
+(ec[Msi.Power], ec[Msi.Fans]) = (0xC1, 0x0D);
+Fans.Restore(playing: true);
+Check(Msi.Current() is (LaptopMode.Extreme, false), "waking up mid-game goes back to it");
+Fans.ForGame(false);
+Check(Msi.Current() is (LaptopMode.Silent, false) && Settings.GetText(Fans.BeforeSetting) == null, "and closing the game puts your mode back");
+Fans.ForGame(true);
+Fans.UseMode(LaptopMode.SuperBattery);
+Fans.ForGame(false);
+Check(Msi.Current() is (LaptopMode.SuperBattery, false), "a mode picked mid-game stays");
+Settings.Set(Fans.GamingSetting, false);
+Fans.UseMode(LaptopMode.Extreme);
+
+(ec[Msi.CpuTemp], ec[Msi.GpuTemp]) = (61, 0);
+Check(Msi.Known && Heat.Zones() is [{ Name: "CPU", Celsius: 61 }, .. var others] && others.All(z => z.Name != "GPU") && Heat.CpuTemp() == 61,
+      "MSI's CPU sensor is read, and a sleeping GPU's 0 isn't a temperature");
 stuck = 0x74;
 ec[stuck] = 1;
 Check(Throws(() => Fans.UseCurve(Fans.Preset("Cool"))) && ec[Msi.Fans] == Msi.Auto, "a curve that doesn't take leaves the fans on automatic");
@@ -927,6 +988,7 @@ writes.Clear();
 Check(Throws(() => Msi.Set(LaptopMode.Balanced)) && writes.Count == 0, "nothing is written on a laptop whose firmware isn't known");
 Msi.Call = realCall;
 Check(!Msi.Supported() && Msi.Current() == null, "no MSI modes on a PC that isn't one");
+Check(Heat.Zones() is var zones && zones.All(z => z.Celsius is > 15 and < 115), "thermal zones read, or none on a VM");
 
 // The quiet profile caps turbo boost and puts it back exactly.
 QuietProfile.Cap();
@@ -998,6 +1060,14 @@ var junkRoot = new DirectoryInfo(junk).FullName;
 Check(Cleanup.DeleteInside(Path.Combine(junk, "link", "keep.txt"), [junkRoot]) == null && File.Exists(Path.Combine(outside, "keep.txt")),
       "a file reached through a junction isn't deleted");
 Check(Cleanup.DeleteInside(found[0], [junkRoot]) == 1 && !File.Exists(found[0]), "a file inside is deleted");
+Directory.CreateDirectory(Path.Combine(outside, "empty"));
+Check(Cleanup.DeleteInside(junk, [Path.GetDirectoryName(junkRoot)!]) == null && Directory.Exists(junk)
+      && Cleanup.DeleteInside(Path.Combine(junk, "link", "empty"), [junkRoot]) == null && Directory.Exists(Path.Combine(outside, "empty")),
+      "a folder with something in it stays, and so does one reached through a junction");
+Cleanup.RemoveEmpty(junk, [junkRoot], DateTime.Now.AddDays(-7));
+Check(Directory.Exists(Path.Combine(junk, "old")), "an empty folder made this week stays");
+Cleanup.RemoveEmpty(junk, [junkRoot], DateTime.Now.AddDays(1));
+Check(!Directory.Exists(Path.Combine(junk, "old")) && Directory.Exists(junk), "an older one goes, but not the folder itself");
 Directory.Delete(Path.Combine(junk, "link")); // the junction alone, so the recursive delete at the end doesn't trip on it
 
 // Weekly report and the overlay's layouts and key.

@@ -39,7 +39,7 @@ public partial class HeatPage : UserControl
         if (!IsVisible) return;
         Show(zones, fans);
         if (zones.Count == 0 || fans == null) return;
-        recent.Enqueue((zones.Max(z => z.Celsius), fans.Max()));
+        recent.Enqueue((Heat.Hottest(zones)!.Celsius, fans.Max()));
         if (recent.Count > 10) recent.Dequeue();
         Lag.Visibility = Heat.FansLag([.. recent]) ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -97,10 +97,10 @@ public partial class HeatPage : UserControl
     {
         sample = true;
         timer.Stop();
-        Show([new("TZ00", 95), new("TZ01", 61), new("TZ02", 48)], [2650, 0]);
+        Show([new("CPU", 95), new("GPU", 61), new("TZ00", 48)], [2650, 0]);
         Lag.Visibility = Visibility.Visible;
         (QuietSwitch.IsChecked, WatchSwitch.IsChecked) = (true, true);
         QuietState.Text = "On now: boost off and Best power efficiency.";
-        ShowSpikes([new(new DateTime(2026, 11, 24, 23, 41, 0), "TZ00", 96, 4, ["MSI.CentralServer 1.8%", "AWCC.UCSubAgent 1.1%", "explorer 0.4%"])]);
+        ShowSpikes([new(new DateTime(2026, 11, 24, 23, 41, 0), "CPU", 96, 4, ["MSI.CentralServer 1.8%", "AWCC.UCSubAgent 1.1%", "explorer 0.4%"])]);
     }
 }

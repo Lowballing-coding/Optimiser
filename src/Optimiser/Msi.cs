@@ -53,6 +53,19 @@ public static class Msi
 
     public static bool Supported() => Firmware().StartsWith(KnownFirmware, StringComparison.Ordinal);
 
+    // Supported, remembered once it's a yes, for what asks often. A no is asked again after 5 minutes, as the firmware's
+    // interface can be missing for a while after sign-in. Writes always check for themselves.
+    static bool known;
+    static DateTime askAgain;
+    public static bool Known
+    {
+        get
+        {
+            if (!known && DateTime.Now >= askAgain) (known, askAgain) = (Supported(), DateTime.Now.AddMinutes(5));
+            return known;
+        }
+    }
+
     public static byte? Read(byte address) => Call("Get_Data", [address]) is [not 0, var value, ..] ? value : null;
 
     // The mode the laptop is in now, whoever set it, and whether a fan curve is on. Null for a mix that isn't one of MSI's.
