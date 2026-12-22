@@ -7,15 +7,15 @@ namespace Optimiser;
 public enum LaptopMode { Silent, Balanced, Extreme, SuperBattery }
 
 // MSI's own power and fan modes, set the way MSI Center sets them: through the MSI_ACPI class in the laptop's firmware,
-// which passes them to the embedded controller. Only the values MSI Center itself writes are ever written, and only on
-// the one firmware they're known for. They live in the controller's memory, so a restart clears them.
+// which passes them to the embedded controller. A mode only ever writes the values MSI Center itself writes (fan curves
+// are in Fans.cs), and only on the one firmware they're known for. They live in the controller's memory, so a restart clears them.
 // Sources, both for firmware 1544EMS1.1xx: Linux's msi-ec driver (CONF_G2_2) and two owners' register captures from each
 // MSI Center mode (github.com/wygodad/ghostdeck issues 249 and 318, the second one a Raider GE66 12UGS).
 public static class Msi
 {
     public const string KnownFirmware = "1544EMS1.1"; // Raider GE66 12UGS and Vector GP66 12UGS
     public const byte Power = 0xD2, Fans = 0xD4, Saver = 0xEB, CpuTemp = 0x68, GpuTemp = 0x80;
-    const byte Auto = 0x0D, Quiet = 0x1D, OwnCurve = 0x8D;
+    public const byte Auto = 0x0D, Quiet = 0x1D, OwnCurve = 0x8D;
     static readonly object gate = new(); // the firmware's method isn't safe to call twice at once
 
     // Every call to the firmware goes through here. The self-checks swap it for a pretend laptop.
@@ -55,7 +55,7 @@ public static class Msi
 
     public static byte? Read(byte address) => Call("Get_Data", [address]) is [not 0, var value, ..] ? value : null;
 
-    // The mode the laptop is in now, whoever set it, and whether MSI Center's own fan curve is on. Null for a mix that isn't one of MSI's.
+    // The mode the laptop is in now, whoever set it, and whether a fan curve is on. Null for a mix that isn't one of MSI's.
     public static (LaptopMode Mode, bool Curve)? Current()
     {
         var (power, fans) = (Read(Power), Read(Fans));
@@ -95,6 +95,12 @@ public static class Msi
                 ? "The laptop didn't take that mode, so it's on Balanced with automatic fans."
                 : "The laptop didn't take that mode or go back to Balanced. Restart it to put MSI's own settings back.");
         }
+    }
+
+    // Writes settings in order, stopping at the first that doesn't take.
+    public static bool Write((byte Address, byte Value)[] settings)
+    {
+        lock (gate) return Supported() && settings.All(Put);
     }
 
     // Writes one setting and reads it back. The controller can take a moment to show it.

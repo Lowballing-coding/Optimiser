@@ -128,13 +128,21 @@ public partial class App : Application
             Rgb.Start(); // puts back the colour picked on the RGB page
             Overclock.Start();
             Heat.Start();
+            RestoreLaptop();
+            Microsoft.Win32.SystemEvents.PowerModeChanged += (_, pe) => { if (pe.Mode == Microsoft.Win32.PowerModes.Resume) Dispatcher.InvokeAsync(RestoreLaptop); };
             var ticks = 0;
             var everySecond = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             everySecond.Tick += (_, _) =>
             {
                 Fps.Tick(); // the frames of a game being played
                 Overlay.Tick();
-                if (++ticks % 5 == 0 && Watcher is { } w) Task.Run(() => KeepDesktopRate(w));
+                if (++ticks % 5 != 0) return;
+                if (Watcher is { } w) Task.Run(() => KeepDesktopRate(w));
+                Task.Run(() =>
+                {
+                    if (Fans.Guard()) Dispatcher.InvokeAsync(() => Notify($"The laptop reached {Fans.TooHot} °C, so Optimiser put the fans back on automatic. "
+                        + "Your fan curve is still saved on the Laptop page.", Forms.ToolTipIcon.Warning));
+                });
             };
             everySecond.Start();
             var twiceADay = new DispatcherTimer { Interval = TimeSpan.FromHours(12) };
@@ -146,6 +154,14 @@ public partial class App : Application
 
         // Keeps the installed copy up to date when a newer download is opened.
         if (AutoStart.IsOn()) Task.Run(() => { try { AutoStart.TurnOn(Environment.ProcessPath!); } catch { } });
+    }
+
+    // The laptop needs a moment after waking, and MSI Center sets its own mode in the first minute after sign-in.
+    static async void RestoreLaptop()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(Environment.TickCount64 < 180_000 ? 60 : 6));
+        try { await Task.Run(Fans.Restore); }
+        catch (Exception e) { Notify($"Couldn't put your laptop mode back. {e.Message}", Forms.ToolTipIcon.Warning); }
     }
 
     static bool Own(int milliseconds)
@@ -296,6 +312,7 @@ public partial class App : Application
         tray?.Dispose();
         try { Watcher?.Dispose(); } catch { } // puts the power mode back; first, as it matters most
         try { foreach (var session in Fps.Update([], false)) Fps.Save(session); } catch { } // a game still running: keep its session
+        try { Fans.DropCurve(keep: true); } catch { } // nothing would be watching the heat
         Overclock.Shutdown();
         base.OnExit(e);
     }

@@ -1292,6 +1292,8 @@ public partial class MainWindow : Window
         Laptop.ShowSample();
         LaptopNav.IsChecked = true;
         await Save("Laptop in a mode");
+        Laptop.Scroller.ScrollToEnd();
+        await Save("Laptop further down");
         RGB.ShowSample();
         RgbNav.IsChecked = true;
         await Save("RGB with apps found");
