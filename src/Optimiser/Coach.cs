@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -9,11 +10,23 @@ using System.Text.RegularExpressions;
 namespace Optimiser;
 
 // What a player did in one match. Aerials are touches well off the ground and away from the walls. PopUps are the
-// aerials straight after the same player's own low touch: they popped it up and followed it.
-public record Tally(int Goals = 0, int Shots = 0, int Saves = 0, int Aerials = 0, int PopUps = 0);
+// aerials straight after the same player's own low touch: they popped it up and followed it. A turn is a player's touches
+// until someone else's. Lost turns went straight to the other team, crowded ones came right after a teammate's touch,
+// back ones ended near their own goal, and middle ones of those went to an opponent in front of it. Power is the speed
+// of their shots added up, in km/h.
+public record Tally(int Goals = 0, int Shots = 0, int Saves = 0, int Aerials = 0, int PopUps = 0, int Assists = 0, int Demos = 0,
+    int Turns = 0, int Lost = 0, int Crowded = 0, int Back = 0, int Middle = 0, int Power = 0);
 
-// One online match: yours, and everyone else's added together.
-public record Played(DateTime Time, int Size, bool Won, int For, int Against, Tally Me, Tally Others)
+// A goal by either side: the match clock when it went in, how long play had been going, and for theirs, what led to it.
+public record Goal(bool Ours, string Clock, bool Late, int Since, string? Why = null)
+{
+    public const string Kickoff = "Straight from the kickoff", Gave = "You'd just had the ball in your own half", Forward = "You'd just gone for it in their half",
+        Away = "You hadn't touched the ball for a while", Own = "It went in off you", Other = "Your teammate was the last to touch it";
+}
+
+// One online match: yours, and everyone else's added together. Matches saved before Turns were counted have none.
+public record Played(DateTime Time, int Size, bool Won, int For, int Against, Tally Me, Tally Others,
+    int Playlist = 0, int TeamTurns = 0, int KickoffsWon = 0, int KickoffsLost = 0, List<Goal>? Goals = null)
 {
     [JsonIgnore] public string Result => $"{(Won ? "Won" : "Lost")} {For}-{Against}";
     [JsonIgnore] public string Info => $"Goals {Me.Goals}, shots {Me.Shots}, saves {Me.Saves}, aerials {Me.Aerials}, {Size}v{Size}, {Time:d MMM, HH:mm}";
@@ -21,10 +34,14 @@ public record Played(DateTime Time, int Size, bool Won, int For, int Against, Ta
 
 // You against the average of the other players in your matches. Matchmaking puts everyone near the same rank, so that's
 // a fair yardstick without needing one from elsewhere.
-public record Compared(string Skill, string What, double Mine, double Theirs, bool Percent = false)
+public record Compared(string Lesson, string What, double Mine, double Theirs, string Format = "0.0", bool Less = false)
 {
     public bool Weakest { get; init; }
-    public string Info => Percent ? $"You {Mine:P0}, others {Theirs:P0}" : $"You {Mine:0.0}, others {Theirs:0.0}";
+    public string Info => $"You {Mine.ToString(Format)}, others {Theirs.ToString(Format)}";
+
+    // Under 1 is behind. Counts get half a one added on both sides, so 0 against 0.2 isn't the worst thing there is.
+    public double Level => (Less ? Theirs + Some : Mine + Some) / (Less ? Mine + Some : Theirs + Some);
+    double Some => Format == "0.0" ? 0.5 : 0.01;
 }
 
 // Learns from real online matches through Rocket League's own Stats API (rocketleague.com/developer/stats-api): the game
@@ -97,28 +114,125 @@ public static class Coach
         if (match.Finish() is { } last) save(last);
     }
 
-    public static List<Compared> Compare(IReadOnlyCollection<Played> matches, string[] goals)
+    // The matches to learn from: the latest ones of the size you play most, so 1v1s don't blur your 2v2s.
+    public static List<Played> Lately(IEnumerable<Played> matches)
+    {
+        var latest = matches.TakeLast(2 * Recent).ToList();
+        var size = latest.GroupBy(m => m.Size).MaxBy(g => g.Count())?.Key;
+        return [.. latest.Where(m => m.Size == size).TakeLast(Recent)];
+    }
+
+    public static List<Compared> Compare(IReadOnlyCollection<Played> matches)
     {
         if (matches.Count == 0) return [];
-        double Each(Func<Tally, int> of) => matches.Average(m => of(m.Me));
-        double Theirs(Func<Tally, int> of) => matches.Average(m => of(m.Others) / (m.Size * 2 - 1.0));
-        double Rate(Func<Played, Tally> who) => 1.0 * matches.Sum(m => who(m).Goals) / Math.Max(1, matches.Sum(m => who(m).Shots));
+        double Each(IReadOnlyCollection<Played> from, Func<Tally, int> of) => from.Average(m => of(m.Me));
+        double Theirs(IReadOnlyCollection<Played> from, Func<Tally, int> of) => from.Average(m => of(m.Others) / (m.Size * 2 - 1.0));
+        double Share(IReadOnlyCollection<Played> from, Func<Tally, int> part, Func<Tally, int> whole, Func<Played, Tally> who) => 1.0 * from.Sum(m => part(who(m))) / Math.Max(1, from.Sum(m => whole(who(m))));
+        Compared Count(string lesson, string what, IReadOnlyCollection<Played> from, Func<Tally, int> of) => new(lesson, what, Each(from, of), Theirs(from, of));
+        Compared Part(string lesson, string what, IReadOnlyCollection<Played> from, Func<Tally, int> part, Func<Tally, int> whole, string format = "0%", bool less = false) =>
+            new(lesson, what, Share(from, part, whole, m => m.Me), Share(from, part, whole, m => m.Others), format, less);
+
         List<Compared> all =
         [
-            new("Shooting", "Shots a match", Each(t => t.Shots), Theirs(t => t.Shots)),
-            new("Shooting", "Shots that go in", Rate(m => m.Me), Rate(m => m.Others), Percent: true),
-            new("Aerials", "Aerial touches a match", Each(t => t.Aerials), Theirs(t => t.Aerials)),
-            new("Pop-ups", "Pop-ups followed into the air a match", Each(t => t.PopUps), Theirs(t => t.PopUps)),
-            new("Defence", "Saves a match", Each(t => t.Saves), Theirs(t => t.Saves)),
+            Count("goalside", "Saves a match", matches, t => t.Saves),
+            Count("aerials", "Aerial touches a match", matches, t => t.Aerials),
+            Count("popups", "Pop-ups followed into the air a match", matches, t => t.PopUps),
+            Count("shots", "Shots a match", matches, t => t.Shots),
+            Part("finish", "Shots that go in", matches, t => t.Goals, t => t.Shots),
         ];
-        var weakest = matches.Count < Enough ? null
-            : all.Where(c => goals.Contains(c.Skill) && c.Mine < c.Theirs).MinBy(c => c.Mine / c.Theirs);
+        var basic = all.Count;
+        var detailed = matches.Where(m => m.Me.Turns > 0).ToList();
+        if (detailed.Count > 0)
+        {
+            all.AddRange([
+                Part("power", "Speed of your shots, km/h", detailed, t => t.Power, t => t.Shots, "0"),
+                Count("passing", "Assists a match", detailed, t => t.Assists),
+                Part("possession", "Touches that go straight to them", detailed, t => t.Lost, t => t.Turns, less: true),
+                Part("clears", "Balls from your end lost in the middle", detailed, t => t.Middle, t => t.Back, less: true),
+                Count("demos", "Demolitions a match", detailed, t => t.Demos),
+            ]);
+            if (detailed.Any(m => m.Size > 1))
+            {
+                all.Add(Part("crowd", "Touches right on top of a teammate's", detailed, t => t.Crowded, t => t.Turns, less: true));
+                double mine = 1.0 * detailed.Sum(m => m.Me.Turns) / detailed.Sum(m => m.TeamTurns), fair = detailed.Average(m => 1.0 / m.Size);
+                // Anything near an even share is fine, so only the part beyond that counts against you.
+                if (mine > fair * 1.2) all.Add(new("chase", "Your share of your team's touches", mine, fair, "0%", Less: true));
+                if (mine < fair * 0.8) all.Add(new("passive", "Your share of your team's touches", mine, fair, "0%"));
+            }
+            if (detailed.Sum(m => m.KickoffsWon + m.KickoffsLost) is > 0 and var kickoffs)
+                all.Add(new("kickoffs", "Kickoffs your team comes out of with the ball", 1.0 * detailed.Sum(m => m.KickoffsWon) / kickoffs, 1.0 * detailed.Sum(m => m.KickoffsLost) / kickoffs, "0%"));
+        }
+        var weakest = all.Where((c, i) => c.Level < 0.95 && (i < basic ? matches : detailed).Count >= Enough).MinBy(c => c.Level);
         return [.. all.Select(c => c with { Weakest = c == weakest })];
     }
 
-    // The goal furthest behind the other players over your recent matches, or null if none is or it's too soon to say.
-    public static string? WeakSkill(List<Played> matches, string[] goals) =>
-        Compare([.. matches.TakeLast(Recent)], goals).FirstOrDefault(c => c.Weakest)?.Skill;
+    public const string FocusSetting = "CoachFocus";
+
+    // The one habit to work on, and since when. Coaches keep it to one at a time, so it stays for a week, then goes to
+    // whatever you're furthest behind on. Too soon to say: what's most common at Diamond.
+    public static (Lesson Lesson, DateTime Since) Focus(List<Played> matches, string? saved, DateTime today)
+    {
+        if (saved?.Split('|') is [var id, var day] && DateTime.TryParse(day, CultureInfo.InvariantCulture, out var since) && today - since < TimeSpan.FromDays(7))
+            return (Lessons.Get(id), since);
+        return (Lessons.Get(Compare(Lately(matches)).FirstOrDefault(c => c.Weakest)?.Lesson), today);
+    }
+
+    public static string Keep(Lesson focus, DateTime since) => $"{focus.Id}|{since:yyyy-MM-dd}";
+
+    // How their goals came about, most common first.
+    public static List<(string Why, int Count)> Against(IEnumerable<Played> matches) =>
+        [.. matches.SelectMany(m => m.Goals ?? []).Where(g => g.Why != null).GroupBy(g => g.Why!).Select(g => (g.Key, g.Count())).OrderByDescending(g => g.Item2)];
+
+    // What to do about a kind of goal.
+    public static string LessonFor(string why) => why switch
+    {
+        Goal.Kickoff => "kickoffs", Goal.Gave => "clears", Goal.Forward => "lastback", Goal.Away => "pads", Goal.Own => "read", _ => "goalside",
+    };
+
+    // What your wins say about when to play, and when goals go in against you. Nothing until there are enough of each to go on.
+    public static List<string> WhenBest(List<Played> matches)
+    {
+        List<string> tips = [];
+        var all = Sittings(matches);
+        void Tell(string what, Func<(Played Match, int Place, int Losses), bool> these, string otherwise, Func<(Played Match, int Place, int Losses), bool> those, string todo)
+        {
+            var (a, b) = (all.Where(these).ToList(), all.Where(those).ToList());
+            if (a.Count < Enough || b.Count < Enough) return;
+            double first = a.Average(m => m.Match.Won ? 1.0 : 0), second = b.Average(m => m.Match.Won ? 1.0 : 0);
+            tips.Add($"{what} you win {first:0%} of {a.Count} matches, and {otherwise} {second:0%} of {b.Count}." + (first > second + 0.1 ? " " + todo : ""));
+        }
+        Tell("In your first four matches of a sitting", m => m.Place <= 4, "from the fifth on", m => m.Place > 4, "Take a break of half an hour after the fourth.");
+        Tell("Normally", m => m.Losses < 2, "straight after two losses in a row", m => m.Losses >= 2, "That's when to take ten minutes away.");
+
+        var goals = matches.SelectMany(m => m.Goals ?? []).ToList();
+        var against = goals.Where(g => !g.Ours).ToList();
+        if (against.Count >= 2 * Enough)
+        {
+            if (against.Count(g => g.Late) is var late && late * 5 > against.Count * 2)
+                tips.Add($"{late} of the last {against.Count} goals against you came in the final minute. That's the time to stop going for one more, and stay goal side.");
+            // Goals after the first in a match, so there was one to be rattled by.
+            var next = matches.SelectMany(m => (m.Goals ?? []).Skip(1)).Where(g => !g.Ours).ToList();
+            if (next.Count(g => g.Since <= 30) is var quick && quick * 5 > next.Count * 2 && next.Count >= Enough)
+                tips.Add($"{quick} of the {next.Count} you let in after an earlier goal came within 30 seconds of the kickoff. Play it simple and safe until things settle.");
+        }
+        return tips;
+    }
+
+    // Each match's place in its sitting (matches with under half an hour between them), and the losses in a row before it.
+    public static List<(Played Match, int Place, int Losses)> Sittings(IEnumerable<Played> matches)
+    {
+        List<(Played, int, int)> all = [];
+        Played? last = null;
+        var (place, losses) = (0, 0);
+        foreach (var m in matches)
+        {
+            if (last == null || m.Time - last.Time > TimeSpan.FromMinutes(30)) (place, losses) = (0, 0);
+            all.Add((m, ++place, losses));
+            losses = m.Won ? 0 : losses + 1;
+            last = m;
+        }
+        return all;
+    }
 }
 
 // Follows one match after another from the Stats API's messages.
@@ -126,73 +240,168 @@ public sealed class MatchFollower(string me)
 {
     // ponytail: heights are of the ball. A double jump can just reach 500, so a few of those count as aerials.
     const double High = 500, PopUpSeconds = 4, SameAerialSeconds = 2;
+    const double NearOwnGoal = -1700; // the third of the pitch in front of it
+    const int PrivateMatch = 6; // a playlist. Friends aren't picked to be near your rank, so these don't count.
 
-    readonly Dictionary<string, (int Team, bool Mine, Tally Did)> players = [];
-    readonly Dictionary<string, double> aerialAt = [];
+    sealed class Player
+    {
+        public int Team;
+        public bool Mine;
+        public Tally Did = new();
+        public double AerialAt = double.MinValue, Speed; // of the last hit
+    }
+
+    // Somebody's touches until someone else's, and where the last one was: up the pitch from their own goal's side.
+    record struct Turn(Player Who, double At, double Up);
+
+    readonly Dictionary<string, Player> players = [];
     readonly int[] score = new int[2];
+    readonly List<Goal> goals = [];
+    readonly int[] kickoffs = new int[2]; // who came out of them with the ball
     (string Who, double At)? low; // the last touch, if it was one player's, near the ground
-    int size, winner = -1;
-    bool replay;
+    Turn? turn, mine;             // the last touch, and your own last one
+    readonly Player?[] lastOf = new Player?[2]; // each team's last to touch it
+    double? kickoffAt, kickoffHit;
+    int size, winner = -1, playlist, clock;
+    bool replay, overtime, online, started;
+    string? current, saved; // the match that's on, and the last one that's over, so its closing messages don't save it twice
 
     static double Get(JsonNode? j, string key) => j is JsonObject o ? Training.Number(o, key, 0) : 0;
-    static string Key(JsonNode? p) => $"{Get(p, "TeamNum")}|{Get(p, "Shortcut")}|{p?["Name"]}";
+    // Not the Shortcut number, which can change when someone leaves.
+    static string Key(JsonNode? p) => $"{Get(p, "TeamNum")}|{p?["Name"]}";
 
     // Returns the match when it's over.
     public Played? On(string? name, JsonObject data, double now)
     {
+        var match = data["MatchGuid"]?.ToString() is { Length: > 0 } guid ? guid : null; // only online matches have one
         switch (name)
         {
+            case "MatchCreated" or "MatchInitialized" when match != null && match == current:
+                return null; // already following it
             case "MatchCreated" or "MatchInitialized" or "MatchDestroyed":
+                // Without a MatchEnded, somebody gave up or left: whoever was ahead won.
+                if (winner < 0 && score[0] != score[1]) winner = score[0] > score[1] ? 0 : 1;
                 var last = Finish();
                 Clear();
                 return last;
-            case "MatchEnded" when data["MatchGuid"]?.ToString() is { Length: > 0 }: // only online matches have one
+            case "MatchEnded" when match != null:
                 winner = (int)Training.Number(data, "WinnerTeamNum", -1);
+                if (winner < 0) { saved = match; Clear(); } // no contest
                 return null; // the next update has the final numbers
-            case "UpdateState" when data["Players"] is JsonArray here:
-                replay = data["Game"] is JsonObject game && Training.Flag(game, "bReplay", false);
-                foreach (var p in here)
-                {
-                    var did = players.GetValueOrDefault(Key(p)).Did ?? new();
-                    players[Key(p)] = ((int)Get(p, "TeamNum"), p?["PrimaryId"]?.ToString().Contains(me, StringComparison.OrdinalIgnoreCase) == true,
-                        did with { Goals = (int)Get(p, "Goals"), Shots = (int)Get(p, "Shots"), Saves = (int)Get(p, "Saves") });
-                }
-                size = Math.Max(size, here.GroupBy(p => Get(p, "TeamNum")).Select(g => g.Count()).DefaultIfEmpty().Max());
-                foreach (var team in data["Game"]?["Teams"] as JsonArray ?? [])
-                    if (Get(team, "TeamNum") is 0 or 1) score[(int)Get(team, "TeamNum")] = (int)Get(team, "Score");
-                return Finish();
+            case "RoundStarted":
+                (kickoffAt, kickoffHit, turn, mine, low) = (now, null, null, null, null);
+                lastOf[0] = lastOf[1] = null;
+                return null;
+            case "UpdateState" when data["Players"] is JsonArray here && (match == null || match != saved):
+                online = match != null;
+                current = match;
+                Update(here, data["Game"] as JsonObject ?? [], now);
+                return winner < 0 ? null : Finish();
             case "BallHit" when !replay && data["Players"] is JsonArray hit && data["Ball"] is JsonObject ball && ball["Location"] is { } at:
-                Touch([.. hit.Select(Key)], Get(at, "X"), Get(at, "Y"), Get(at, "Z"), now);
+                Touch([.. hit.Select(Key)], Get(at, "X"), Get(at, "Y"), Get(at, "Z"), Get(ball, "PostHitSpeed"), now);
                 return null;
             default:
                 return null;
         }
     }
 
-    void Touch(string[] who, double x, double y, double z, double now)
+    void Update(JsonArray here, JsonObject game, double now)
     {
-        var open = Math.Abs(x) < 3600 && Math.Abs(y) < 4700; // not driving up a wall
-        if (open && z >= High)
-            foreach (var p in who)
+        replay = Training.Flag(game, "bReplay", false);
+        (playlist, clock, overtime) = ((int)Get(game, "PlaylistId"), (int)Get(game, "TimeSeconds"), Training.Flag(game, "bOvertime", false));
+        foreach (var p in here)
+        {
+            if (!players.TryGetValue(Key(p), out var player)) players[Key(p)] = player = new();
+            player.Team = Get(p, "TeamNum") == 1 ? 1 : 0;
+            player.Mine = p?["PrimaryId"]?.ToString().Contains(me, StringComparison.OrdinalIgnoreCase) == true;
+            var shots = (int)Get(p, "Shots");
+            player.Did = player.Did with
             {
-                // Touches in one flight are one aerial.
-                var again = aerialAt.TryGetValue(p, out var before) && now - before < SameAerialSeconds;
-                aerialAt[p] = now;
-                if (again || !players.TryGetValue(p, out var player)) continue;
-                var popped = low?.Who == p && now - low?.At <= PopUpSeconds;
-                players[p] = player with { Did = player.Did with { Aerials = player.Did.Aerials + 1, PopUps = player.Did.PopUps + (popped ? 1 : 0) } };
-            }
-        low = open && z < High && who.Length == 1 ? (who[0], now) : null;
+                Goals = (int)Get(p, "Goals"), Shots = shots, Saves = (int)Get(p, "Saves"), Assists = (int)Get(p, "Assists"), Demos = (int)Get(p, "Demos"),
+                Power = player.Did.Power + (started ? (int)((shots - player.Did.Shots) * player.Speed * 0.036) : 0),
+            };
+        }
+        size = Math.Max(size, here.GroupBy(p => Get(p, "TeamNum")).Select(g => g.Count()).DefaultIfEmpty().Max());
+        foreach (var team in game["Teams"] as JsonArray ?? [])
+        {
+            if (Get(team, "TeamNum") is not (0 or 1)) continue;
+            var (n, goalsNow) = ((int)Get(team, "TeamNum"), (int)Get(team, "Score"));
+            if (started && goalsNow > score[n]) Scored(n, now);
+            score[n] = goalsNow;
+        }
+        started = true;
     }
+
+    void Scored(int team, double now)
+    {
+        if (players.Values.FirstOrDefault(p => p.Mine) is not { } you) return;
+        var since = kickoffAt is { } at ? (int)(now - at) : 999;
+        var ours = team == you.Team;
+        var ago = mine is { } m ? now - m.At : 999;
+        goals.Add(new(ours, (overtime ? "+" : "") + $"{clock / 60}:{clock % 60:00}", clock <= 60 && !overtime, since, ours ? null
+            : since <= 10 ? Goal.Kickoff
+            : turn?.Who == you ? Goal.Own
+            : ago <= 6 && mine!.Value.Up > 1000 ? Goal.Forward
+            : ago <= 6 && lastOf[you.Team] == you ? Goal.Gave
+            : lastOf[you.Team] is { } mate && mate != you ? Goal.Other
+            : Goal.Away));
+    }
+
+    void Touch(string[] who, double x, double y, double z, double speed, double now)
+    {
+        var hitters = who.Select(players.GetValueOrDefault).OfType<Player>().ToArray();
+        var open = Math.Abs(x) < 3600 && Math.Abs(y) < 4700; // not driving up a wall
+        foreach (var p in hitters)
+        {
+            p.Speed = speed;
+            lastOf[p.Team] = p;
+            if (p.Mine) mine = new(p, now, Up(p, y));
+            if (!open || z < High) continue;
+            // Touches in one flight are one aerial.
+            var again = now - p.AerialAt < SameAerialSeconds;
+            p.AerialAt = now;
+            if (again) continue;
+            var popped = who.Contains(low?.Who) && now - low?.At <= PopUpSeconds;
+            p.Did = p.Did with { Aerials = p.Did.Aerials + 1, PopUps = p.Did.PopUps + (popped ? 1 : 0) };
+        }
+        low = open && z < High && who.Length == 1 ? (who[0], now) : null;
+
+        // The first touch after a kickoff's own, by one team alone, is who came out of it with the ball.
+        var team = hitters.Select(p => p.Team).Distinct().ToArray() is [var only] ? only : -1;
+        if (kickoffHit == null) kickoffHit = kickoffAt == null ? double.MaxValue : now; // joined part way through a round
+        else if (now - kickoffHit > 0.7 && team >= 0)
+        {
+            if (now - kickoffHit < 6) kickoffs[team]++;
+            kickoffHit = double.MaxValue; // counted
+        }
+
+        if (hitters is not [var one]) { turn = null; return; } // a 50/50 is nobody's
+        if (turn is { } was && was.Who != one)
+        {
+            var (lost, back) = (was.Who.Team != one.Team, was.Up < NearOwnGoal);
+            var middle = lost && back && Math.Abs(x) < 1500 && Up(was.Who, y) < 0 && now - was.At < 3;
+            was.Who.Did = was.Who.Did with { Lost = was.Who.Did.Lost + (lost ? 1 : 0), Back = was.Who.Did.Back + (back ? 1 : 0), Middle = was.Who.Did.Middle + (middle ? 1 : 0) };
+            if (!lost && now - was.At < 1) one.Did = one.Did with { Crowded = one.Did.Crowded + 1 };
+        }
+        if (turn?.Who != one) one.Did = one.Did with { Turns = one.Did.Turns + 1 };
+        turn = new(one, now, Up(one, y));
+    }
+
+    // Blue (team 0) defends the negative end.
+    static double Up(Player p, double y) => p.Team == 0 ? y : -y;
 
     // The match, if it has been won by someone and you were in it.
     public Played? Finish()
     {
-        if (winner is not (0 or 1)) return null;
-        var mine = players.Values.FirstOrDefault(p => p.Mine);
+        if (winner is not (0 or 1) || !online) return null;
+        saved = current;
+        var you = players.Values.FirstOrDefault(p => p.Mine);
         var others = players.Values.Where(p => !p.Mine).Select(p => p.Did).ToList();
-        var played = mine.Did == null || others.Count == 0 ? null : new Played(DateTime.Now, size, winner == mine.Team, score[mine.Team], score[1 - mine.Team], mine.Did,
-            new Tally(others.Sum(o => o.Goals), others.Sum(o => o.Shots), others.Sum(o => o.Saves), others.Sum(o => o.Aerials), others.Sum(o => o.PopUps)));
+        int All(Func<Tally, int> of) => others.Sum(of);
+        var played = you == null || others.Count == 0 || playlist == PrivateMatch ? null : new Played(DateTime.Now, size, winner == you.Team, score[you.Team], score[1 - you.Team], you.Did,
+            new Tally(All(o => o.Goals), All(o => o.Shots), All(o => o.Saves), All(o => o.Aerials), All(o => o.PopUps), All(o => o.Assists), All(o => o.Demos),
+                All(o => o.Turns), All(o => o.Lost), All(o => o.Crowded), All(o => o.Back), All(o => o.Middle), All(o => o.Power)),
+            playlist, players.Values.Where(p => p.Team == you.Team).Sum(p => p.Did.Turns), kickoffs[you.Team], kickoffs[1 - you.Team], [.. goals]);
         Clear();
         return played;
     }
@@ -200,10 +409,12 @@ public sealed class MatchFollower(string me)
     void Clear()
     {
         players.Clear();
-        aerialAt.Clear();
-        score[0] = score[1] = size = 0;
+        goals.Clear();
+        score[0] = score[1] = kickoffs[0] = kickoffs[1] = size = 0;
         winner = -1;
-        low = null;
-        replay = false;
+        (low, turn, mine, kickoffAt, kickoffHit) = (null, null, null, null, null);
+        lastOf[0] = lastOf[1] = null;
+        replay = online = started = false;
+        current = null;
     }
 }

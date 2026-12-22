@@ -541,46 +541,97 @@
 
           <StackPanel x:Name="CoachTab" Visibility="Collapsed">
             <TextBlock x:Name="NoMatches" Style="{StaticResource MutedText}" FontSize="13" Margin="0,20,0,0" MaxWidth="720" HorizontalAlignment="Left" />
-            <StackPanel x:Name="CoachView">
-              <Border Style="{StaticResource Panel}" BorderThickness="0">
-                <StackPanel>
-                  <TextBlock x:Name="CoachTitle" Style="{StaticResource PanelTitle}" />
-                  <TextBlock x:Name="RecordText" Style="{StaticResource Figure}" />
-                  <TextBlock x:Name="Advice" Margin="0,8,0,18" TextWrapping="Wrap" />
-                  <ItemsControl x:Name="CoachRows">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <DockPanel Margin="0,0,0,10">
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
-                          <TextBlock DockPanel.Dock="Right" Text="Work on this" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,16,0"
-                                     Visibility="{Binding Weakest, Converter={StaticResource Vis}}" />
-                          <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button Style="{StaticResource MainButton}" Content="Practise for this" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnPractise"
-                          ToolTip="Opens Practice, with a session that starts with what to work on" />
-                  <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,16,0,0" TextWrapping="Wrap"
-                             Text="Others is the average of everyone else in the same matches, so they're around your rank. Aerials are touches well off the ground, away from the walls." />
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <Border Style="{StaticResource Panel}" BorderThickness="0">
+                  <StackPanel>
+                    <TextBlock x:Name="LessonKind" FontWeight="SemiBold" />
+                    <TextBlock x:Name="LessonTitle" Style="{StaticResource Figure}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                    <TextBlock x:Name="LessonWhy" TextWrapping="Wrap" />
+                    <TextBlock Text="In matches, tell yourself" Style="{StaticResource MutedText}" Margin="0,18,0,3" />
+                    <TextBlock x:Name="LessonRule" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="In free play, for ten minutes" Style="{StaticResource MutedText}" Margin="0,18,0,3" />
+                    <TextBlock x:Name="LessonDrill" TextWrapping="Wrap" />
+                    <TextBlock Text="In a replay, ask" Style="{StaticResource MutedText}" Margin="0,18,0,3" />
+                    <TextBlock x:Name="LessonLook" TextWrapping="Wrap" />
+                    <Button x:Name="LessonButton" Style="{StaticResource MainButton}" HorizontalAlignment="Left" Margin="0,20,0,0" Click="OnLesson" />
+                  </StackPanel>
+                </Border>
+                <StackPanel x:Name="CoachNumbers">
+                  <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                      <TextBlock x:Name="CoachTitle" Style="{StaticResource PanelTitle}" />
+                      <TextBlock x:Name="Advice" Margin="0,0,0,18" TextWrapping="Wrap" />
+                      <ItemsControl x:Name="CoachRows">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <DockPanel Margin="0,0,0,10">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
+                              <TextBlock DockPanel.Dock="Right" Text="Furthest behind" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,16,0"
+                                         Visibility="{Binding Weakest, Converter={StaticResource Vis}}" />
+                              <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,10,0,0"
+                                 Text="Others is the average of everyone else in the same matches, so they're around your rank. Aerials are touches well off the ground, away from the walls." />
+                    </StackPanel>
+                  </Border>
+                  <Border x:Name="AgainstPanel" Style="{StaticResource Panel}">
+                    <StackPanel>
+                      <TextBlock Text="How their goals go in" Style="{StaticResource PanelTitle}" />
+                      <ItemsControl x:Name="AgainstRows">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <DockPanel Margin="0,0,0,14">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
+                              <StackPanel>
+                                <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Todo}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,3,0,0" />
+                              </StackPanel>
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock x:Name="Watch" TextWrapping="Wrap" Margin="0,4,0,0" />
+                      <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,10,0,0"
+                                 Text="Rocket League says who touched the ball, not where the cars were, so take these as a good guess and let the replay settle it. Save the replay from the menu at the end of the match, because it isn't kept for long." />
+                    </StackPanel>
+                  </Border>
+                  <Border x:Name="BestPanel" Style="{StaticResource Panel}">
+                    <StackPanel>
+                      <TextBlock Text="When you play best" Style="{StaticResource PanelTitle}" />
+                      <TextBlock x:Name="BestText" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                      <TextBlock Text="Latest matches" Style="{StaticResource PanelTitle}" />
+                      <ItemsControl x:Name="MatchList">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <DockPanel Margin="0,0,0,10">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
+                              <TextBlock Text="{Binding Result}" FontWeight="SemiBold" />
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
                 </StackPanel>
-              </Border>
-              <Border Style="{StaticResource Panel}">
-                <StackPanel>
-                  <TextBlock Text="Latest matches" Style="{StaticResource PanelTitle}" />
-                  <ItemsControl x:Name="MatchList">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <DockPanel Margin="0,0,0,10">
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
-                          <TextBlock Text="{Binding Result}" FontWeight="SemiBold" />
-                        </DockPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </Border>
-            </StackPanel>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Margin="0,22,0,0">
+                <TextBlock Text="All lessons" Style="{StaticResource PanelTitle}" Margin="12,0,0,8" />
+                <StackPanel x:Name="LessonList" />
+              </StackPanel>
+            </Grid>
           </StackPanel>
 
           <StackPanel x:Name="StatsTab" Visibility="Collapsed">

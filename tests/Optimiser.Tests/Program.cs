@@ -2,6 +2,7 @@
 // Uses a throwaway key under HKEY_CURRENT_USER and a throwaway folder, so it changes nothing real.
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using Optimiser;
 using Optimiser.Tests;
@@ -741,11 +742,11 @@ Check(Drills.Code(" a503264c a7eb-d282 ") == "A503-264C-A7EB-D282" && Drills.Cod
       "a typed pack code is tidied, and anything else is refused");
 var warm = Bakkes.Tko(1);
 string[] goals = ["Shooting", "Aerials", "Defence"];
-var session = Drills.Plan(45, 2, warm, goals, "Defence", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
+var session = Drills.Plan(45, 2, [warm], goals, "Defence", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
 Check(session.Count == 6 && session.Sum(p => p.Minutes) == 45 && session[0].Drill == warm && session[1].Drill is { Skill: "Defence", Level: 2 }
       && session[2].Drill.Skill == "Aerials" && session[3].Drill.Skill == "Shooting" && !goals.Contains(session[4].Drill.Skill),
       "a session: warm up, the goal missed most, the goals practised least this week, then other skills");
-Check(Drills.Plan(15, 4, null, goals, "Kickoffs", new Dictionary<string, int>(), DateTime.Today) is [{ Minutes: 8, Drill.Skill: "Shooting" }, { Minutes: 7 }],
+Check(Drills.Plan(15, 4, [], goals, "Kickoffs", new Dictionary<string, int>(), DateTime.Today) is [{ Minutes: 8, Drill.Skill: "Shooting" }, { Minutes: 7 }],
       "a short session without TKO's plugin still adds up, and a weak skill that isn't a goal waits");
 var practised = Drills.Logged(["2026-01-01|Aerials|10", "2026-12-15|Aerials|10", "2026-12-20|Aerials|5"], new DateTime(2026, 12, 22), "Aerials", 7);
 Check(practised.Length == 3 && Drills.Week(practised, new DateTime(2026, 12, 22))["Aerials"] == 12 && Drills.Logged(practised, DateTime.Today, "Aerials", 0) == practised,
@@ -774,16 +775,67 @@ var online = Followed(Message("MatchCreated", """{"MatchGuid":"A"}"""), Message(
     Message("UpdateState", Update(1, 2, 1, replay: true)), Message("BallHit", Hit("You", 900)), "{\"Event\":\"Odd\",\"Data\":7}",
     Message("UpdateState", Update(1, 3, 1), asText: false), Message("MatchEnded", """{"MatchGuid":"A","WinnerTeamNum":1}"""), Message("UpdateState", Update(2, 4, 1)),
     Message("UpdateState", Update(2, 4, 1)), Message("MatchDestroyed", """{"MatchGuid":"A"}"""));
-Check(online is [{ Won: true, For: 2, Against: 1, Size: 1 } one] && one.Me == new Tally(2, 4, 2, 1, 1) && one.Others == new Tally(1, 4, 1, 1, 0),
+Check(online is [{ Won: true, For: 2, Against: 1, Size: 1 } one] && one.Me == new Tally(2, 4, 2, 1, 1, Turns: 1, Lost: 1) && one.Others == new Tally(1, 4, 1, 1, 0, Turns: 1),
       "an online match is saved once, with its last numbers, aerials and pop-ups, and without what happens in replays");
 Check(Followed(Message("UpdateState", Update(1, 1, 0)), Message("MatchEnded", """{"MatchGuid":"","WinnerTeamNum":1}"""), Message("UpdateState", Update(1, 1, 0))).Count == 0
       && Followed(Message("UpdateState", Update(1, 1, 0)), Message("MatchEnded", """{"MatchGuid":"A","WinnerTeamNum":-1}""")).Count == 0,
       "matches against bots and ones with no result aren't counted");
 List<Played> five = [.. Enumerable.Repeat(new Played(DateTime.Today, 2, true, 3, 1, new(1, 3, 2, 1, 0), new(3, 9, 6, 6, 3)), 5)];
-Check(Coach.WeakSkill(five, ["Shooting", "Aerials", "Defence"]) == "Aerials" && Coach.WeakSkill(five, ["Pop-ups", "Aerials"]) == "Pop-ups"
-      && Coach.WeakSkill(five, ["Defence"]) == null && Coach.WeakSkill([.. five.Take(4)], ["Aerials"]) == null,
-      "the coach picks the goal furthest behind the other players, once there are 5 matches");
-Check(System.Text.Json.JsonSerializer.Deserialize<Played>(System.Text.Json.JsonSerializer.Serialize(five[0])) == five[0], "a match reads back as it was saved");
+Check(Coach.Compare(five).Single(c => c.Weakest).Lesson == "popups" && !Coach.Compare([.. five.Take(4)]).Any(c => c.Weakest) && Coach.Compare([]).Count == 0,
+      "the coach picks what's furthest behind the other players, once there are 5 matches");
+Check(System.Text.Json.JsonSerializer.Deserialize<Played>("""{"Time":"2026-12-22T21:00:00","Size":2,"Won":true,"For":3,"Against":1,"Me":{"Goals":1,"Shots":3,"Saves":2,"Aerials":1,"PopUps":0},"Others":{"Goals":3,"Shots":9,"Saves":6,"Aerials":6,"PopUps":3}}""")
+      == five[0] with { Time = new DateTime(2026, 12, 22, 21, 0, 0) }, "a match saved by an older version still reads");
+
+// A 2v2 that's given up: no MatchEnded, just the match going away.
+static string Doubles(string guid, int blue, int orange, int clock, int mateShortcut = 2, int playlist = 11) => $$$"""
+    {"MatchGuid":"{{{guid}}}","Players":[{"Name":"Me","PrimaryId":"Epic|abcdef12|0","Shortcut":1,"TeamNum":0,"Goals":{{{blue}}},"Shots":3},{"Name":"Mate","PrimaryId":"b","Shortcut":{{{mateShortcut}}},"TeamNum":0,"Shots":1},
+    {"Name":"C","PrimaryId":"c","Shortcut":4,"TeamNum":1,"Goals":{{{orange}}},"Shots":4},{"Name":"D","PrimaryId":"d","Shortcut":5,"TeamNum":1}],
+    "Game":{"PlaylistId":{{{playlist}}},"TimeSeconds":{{{clock}}},"Teams":[{"TeamNum":0,"Score":{{{blue}}}},{"TeamNum":1,"Score":{{{orange}}}}]}}
+    """;
+static JsonObject Json(string text) => (JsonObject)JsonNode.Parse(text)!;
+static string Tap(string who, int team, int x, int y) => $$$"""{"Players":[{"Name":"{{{who}}}","TeamNum":{{{team}}}}],"Ball":{"PostHitSpeed":2000,"Location":{"X":{{{x}}},"Y":{{{y}}},"Z":95} } }""";
+static Played? Doubled(string end, int playlist = 11)
+{
+    var follower = new MatchFollower("abcdef12");
+    Played? result = null;
+    void Send(double at, string name, string data) => result = follower.On(name, Json(data), at) ?? result;
+    Send(0, "MatchCreated", """{"MatchGuid":"B"}""");
+    Send(1, "UpdateState", Doubles("B", 0, 0, 300, playlist: playlist));
+    Send(2, "MatchInitialized", """{"MatchGuid":"B"}""");
+    Send(10, "RoundStarted", "{}");
+    Send(12, "BallHit", Tap("Me", 0, 0, 0));
+    Send(12.2, "BallHit", Tap("C", 1, 0, 0));
+    Send(14, "BallHit", Tap("C", 1, 0, -2000)); // they come out of the kickoff with it
+    Send(16, "UpdateState", Doubles("B", 0, 1, 294, playlist: playlist)); // and score
+    Send(20, "RoundStarted", "{}");
+    Send(21, "BallHit", Tap("Mate", 0, 0, 0));
+    Send(22, "BallHit", Tap("Mate", 0, 500, -3000)); // ours this time
+    Send(40, "BallHit", Tap("Me", 0, 1000, -4000)); // from our end...
+    Send(42, "BallHit", Tap("D", 1, 200, -3000)); // ...straight to them, in front of goal
+    Send(43, "UpdateState", Doubles("B", 0, 2, 45, mateShortcut: 7, playlist: playlist));
+    Send(50, end, """{"MatchGuid":"B"}""");
+    Send(51, "UpdateState", Doubles("B", 0, 2, 45, playlist: playlist));
+    Send(52, "MatchCreated", """{"MatchGuid":"C"}""");
+    return result;
+}
+Check(Doubled("MatchDestroyed") is { Won: false, For: 0, Against: 2, Size: 2, Playlist: 11, TeamTurns: 3, KickoffsWon: 1, KickoffsLost: 1 } gaveUp
+      && gaveUp.Me == new Tally(0, 3, Turns: 2, Lost: 2, Back: 1, Middle: 1) && gaveUp.Others is { Goals: 2, Shots: 5, Turns: 3 }
+      && gaveUp.Goals is [{ Clock: "4:54", Why: Goal.Kickoff }, { Clock: "0:45", Late: true, Since: 23, Why: Goal.Gave }],
+      "a match that's given up goes to whoever was ahead, with why each goal went in, and nobody counted twice");
+Check(Doubled("MatchDestroyed", playlist: 6) == null, "private matches aren't counted");
+
+Check(Lessons.All.DistinctBy(l => l.Id).Count() == Lessons.All.Length && Lessons.All.All(l => Drills.Skills.Contains(l.Skill))
+      && Coach.Compare([.. five.Select(m => m with { Me = m.Me with { Turns = 40 }, TeamTurns = 50, KickoffsWon = 1 })]).All(c => Lessons.Get(c.Lesson).Id == c.Lesson)
+      && new[] { Goal.Kickoff, Goal.Gave, Goal.Forward, Goal.Away, Goal.Own, Goal.Other }.All(g => Lessons.Get(Coach.LessonFor(g)).Id == Coach.LessonFor(g)),
+      "every number and every kind of goal has a lesson, and every lesson a skill");
+var monday = new DateTime(2026, 12, 21);
+Check(Coach.Focus(five, "demos|2026-12-16", monday) is ({ Id: "demos" }, { Day: 16 }) && Coach.Focus(five, "demos|2026-12-14", monday) is ({ Id: "popups" }, { Day: 21 })
+      && Coach.Focus([], null, monday).Lesson.Id == "lastback" && Coach.Focus([], "nonsense", monday).Lesson.Id == "lastback",
+      "a habit lasts a week, then it's whatever you're furthest behind on");
+var evening = Enumerable.Range(0, 8).Select(i => five[0] with { Time = monday.AddMinutes(10 * i), Won = i < 4 }).ToList();
+Check(Coach.Sittings([.. evening, five[0] with { Time = monday.AddHours(5) }]) is [(_, 1, 0), .., (_, 8, 3), (_, 1, 0)], "a break of half an hour starts a new sitting");
+Check(Coach.WhenBest(evening).Count == 0 && Coach.WhenBest([.. evening, .. evening.Select(m => m with { Time = m.Time.AddDays(1) })]) is [var fade] && fade.Contains("100% of 8 matches") && fade.EndsWith("fourth."),
+      "the coach says when you win less, once there are enough matches");
 Check(Coach.PlayerId("Log: Command line: -AUTH_TYPE=x -epicuserid=abcdef1234 -epiclocale=en") == "abcdef1234" && Coach.PlayerId("nothing") == null && Coach.PlayerId(null) == null,
       "your player id comes from the game's log");
 Check(Coach.IsOn("Port=49123\r\nPacketSendRate=10\r\n") && !Coach.IsOn("; PacketSendRate=10\nPacketSendRate=0") && !Coach.IsOn(null), "the Stats API is on only with a send rate");

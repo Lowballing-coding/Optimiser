@@ -198,7 +198,7 @@ public partial class ShotTrainerPage : UserControl
         MinutesBox.Visibility = tab == PracticeTab ? Visibility.Visible : Visibility.Collapsed;
         OtherTabs.Visibility = tab == PracticeTab ? Visibility.Collapsed : Visibility.Visible;
         OtherTabs.ScrollToHome();
-        (TabTitle.Text, TabNote.Text) = tab == CoachTab ? ("Coach", "What your online matches say you should practise.")
+        (TabTitle.Text, TabNote.Text) = tab == CoachTab ? coachTitle
             : tab == TrainingTab ? ("Bot shots", "Shots with Necto, a real AI bot, defending and challenging you.")
             : tab == LibraryTab ? ("Library", "Every shot the trainer has. Pick one to play it next.")
             : tab == ClipsTab ? ("Clips", "Your saved shots, ready to watch, trim and colour.")
