@@ -94,7 +94,7 @@ public partial class RgbPage : UserControl
         var synced = (apps ?? []).Where(a => a.Lighting != null && last.Results.TryGetValue(a.Lighting, out var why) && why == null)
             .Select(a => a.Name).ToList();
         Summary.Text = want == null ? "Each app is showing its own lighting."
-                     : last.Colour != want || apps == null ? (preset == "off" ? "Turning the lights off…" : $"Setting {name}…")
+                     : last.Colour != want || apps == null || (synced.Count == 0 && last.Results.Count < Rgb.Lightings.Length) ? (preset == "off" ? "Turning the lights off…" : $"Setting {name}…")
                      : synced.Count == 0 ? "None of your RGB apps took the colour. Each one below says why."
                      : preset == "off" ? $"Lights off on {Join(synced)}."
                      : $"Showing {name} on {Join(synced)}.";
