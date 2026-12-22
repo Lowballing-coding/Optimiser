@@ -749,6 +749,36 @@ Check(Heat.Zones() is var zones && zones.All(z => z.Celsius is > 15 and < 115), 
 var (busy, top) = Heat.TopProcesses(TimeSpan.FromMilliseconds(300));
 Check(busy is >= 0 and <= 100 && top.Length <= 5, "the busiest processes over a moment");
 
+// MSI's modes, on a pretend laptop: memory by address, with one address that can refuse writes.
+var realCall = Msi.Call;
+Dictionary<byte, byte> ec = new() { [Msi.Power] = 0xC4, [Msi.Fans] = 0x8D, [Msi.Saver] = 0x80 };
+var (msiFirmware, stuck, writes) = ("1544EMS1.112", (byte)0, new List<byte>());
+Msi.Call = (method, input) =>
+{
+    if (method == "Get_EC") return [1, 0, .. System.Text.Encoding.ASCII.GetBytes(msiFirmware), 0, 0];
+    if (method == "Get_Data") return [1, ec[input[0]], 0];
+    writes.Add(input[0]);
+    if (input[0] != stuck) ec[input[0]] = input[1];
+    return [1, 0];
+};
+Check(Msi.Current() is (LaptopMode.Extreme, true), "MSI mode read, with MSI Center's own fan curve on");
+foreach (var (mode, power, fans, saver) in new[] { (LaptopMode.Silent, 0xC1, 0x1D, 0x80), (LaptopMode.Balanced, 0xC1, 0x0D, 0x80),
+                                                   (LaptopMode.SuperBattery, 0xC2, 0x0D, 0x8F), (LaptopMode.Extreme, 0xC4, 0x0D, 0x80) })
+{
+    Msi.Set(mode);
+    Check(ec[Msi.Power] == power && ec[Msi.Fans] == fans && ec[Msi.Saver] == saver && Msi.Current() == (mode, false),
+          $"{mode} writes MSI Center's values, keeps the saver's other bits and reads back");
+}
+stuck = Msi.Power;
+Check(Throws(() => Msi.Set(LaptopMode.Silent)) && ec[Msi.Fans] == 0x0D, "a mode that doesn't take leaves the fans on automatic");
+(ec[Msi.Fans], ec[Msi.Power], stuck) = (0x1D, 0xC1, Msi.Fans);
+Check(Throws(() => Msi.Set(LaptopMode.Extreme)) && ec[Msi.Power] == 0xC1, "the power never goes up when the fans didn't go to automatic");
+(msiFirmware, stuck) = ("1545IMS1.110", 0);
+writes.Clear();
+Check(Throws(() => Msi.Set(LaptopMode.Balanced)) && writes.Count == 0, "nothing is written on a laptop whose firmware isn't known");
+Msi.Call = realCall;
+Check(!Msi.Supported() && Msi.Current() == null, "no MSI modes on a PC that isn't one");
+
 // The quiet profile caps turbo boost and puts it back exactly.
 QuietProfile.Cap();
 Check(QuietProfile.Capped, "quiet profile caps boost");

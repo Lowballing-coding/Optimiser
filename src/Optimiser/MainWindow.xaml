@@ -233,6 +233,7 @@
             <RadioButton Style="{StaticResource Nav}" Content="&#xE7FC;" Tag="Games" Checked="OnNav" />
             <RadioButton Style="{StaticResource Nav}" Content="&#xE9D9;" Tag="Stats" Checked="OnNav" />
             <RadioButton x:Name="HeatNav" Style="{StaticResource Nav}" Content="&#xE9CA;" Tag="Heat" Checked="OnNav" />
+            <RadioButton x:Name="LaptopNav" Style="{StaticResource Nav}" Content="&#xE7F8;" Tag="Laptop" Checked="OnNav" />
             <RadioButton Style="{StaticResource Nav}" Content="&#xE81C;" Tag="Backups" Checked="OnNav" />
             <RadioButton x:Name="RgbNav" Style="{StaticResource Nav}" Content="&#xE790;" Tag="RGB" Checked="OnNav" />
             <RadioButton x:Name="OverclockNav" Style="{StaticResource Nav}" Content="&#xE950;" Tag="Overclock" Checked="OnNav" />
@@ -697,6 +698,7 @@
       </DockPanel>
 
       <local:HeatPage x:Name="Heat" Visibility="Collapsed" />
+      <local:LaptopPage x:Name="Laptop" Visibility="Collapsed" />
       <local:RgbPage x:Name="RGB" Visibility="Collapsed" />
 
       <local:OverclockPage x:Name="Overclock" Visibility="Collapsed" />

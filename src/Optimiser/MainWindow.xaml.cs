@@ -1289,6 +1289,9 @@ public partial class MainWindow : Window
         Heat.ShowSample();
         HeatNav.IsChecked = true;
         await Save("Heat with a spike");
+        Laptop.ShowSample();
+        LaptopNav.IsChecked = true;
+        await Save("Laptop in a mode");
         RGB.ShowSample();
         RgbNav.IsChecked = true;
         await Save("RGB with apps found");

@@ -1,0 +1,46 @@
+<UserControl x:Class="Optimiser.LaptopPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,0,14,28">
+      <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
+                 Text="MSI's own power and fan modes, switched here instead of in MSI Center." />
+
+      <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+        <StackPanel>
+          <TextBlock Text="Mode" Style="{StaticResource PanelTitle}" />
+          <TextBlock x:Name="Unsupported" Style="{StaticResource MutedText}" TextWrapping="Wrap" Text="Looking at your laptop…" />
+          <StackPanel x:Name="Controls" Visibility="Collapsed">
+            <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+              <StackPanel x:Name="Modes" Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Silent" Click="OnMode"
+                             Tag="MSI's quiet fan setting. On some models it also lowers the CPU's power limit, so games can run slower." />
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Balanced" Click="OnMode"
+                             Tag="MSI's everyday mode, with automatic fans." />
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Extreme Performance" Click="OnMode"
+                             Tag="The highest power limits, with automatic fans. Best for games, and the hottest and loudest." />
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Super Battery" Click="OnMode"
+                             Tag="The lowest power use, for time away from the charger. Slow for games." />
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="About" Margin="0,14,0,0" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Readings" Style="{StaticResource MutedText}" FontSize="13" Margin="0,8,0,0" />
+            <TextBlock x:Name="Problem" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="Good to know" Style="{StaticResource GroupTitle}" />
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
+                     Text="The laptop's own firmware runs the fans in every mode. Optimiser only picks the mode, using the same settings MSI Center uses, and checks that each one took. If one doesn't, it goes to Balanced with automatic fans." />
+          <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0"
+                     Text="A restart clears the mode. MSI Center can stay installed, but it may switch the mode back when it starts, and its own page won't show a change made here." />
+          <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0"
+                     Text="Extreme Performance here doesn't add MSI Center's GPU overclock. The Overclock page finds one that's tested on your own GPU." />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

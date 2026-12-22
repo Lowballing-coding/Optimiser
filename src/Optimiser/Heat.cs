@@ -122,35 +122,15 @@ public static class Heat
     }
 
     // MSI's fan speeds, through the same ACPI method MSI Center reads (MSI_ACPI.Get_Fan, documented with Linux's
-    // msi-wmi-platform driver). Read only: nothing is written to the fans or the embedded controller. Null on PCs without it.
-    static readonly object fanLock = new(); // the firmware method isn't safe to call twice at once
+    // msi-wmi-platform driver). Null on PCs without it.
     static bool noFans;
 
     public static int[]? FanRpm()
     {
-        lock (fanLock)
-        {
-            if (noFans) return null;
-            try
-            {
-                using var acpi = new ManagementClass(@"root\WMI", "MSI_ACPI", null);
-                using var instance = acpi.GetInstances().Cast<ManagementObject>().FirstOrDefault();
-                if (instance == null) throw new ManagementException();
-                using var package = new ManagementClass(@"root\WMI", "Package_32", null);
-                using var data = package.CreateInstance();
-                var bytes = data.Properties.Cast<PropertyData>().First(p => p.IsArray).Name;
-                data[bytes] = new byte[32]; // byte 0 = 0: the fan speed readings
-                using var args = instance.GetMethodParameters("Get_Fan");
-                args["Data"] = data;
-                using var result = instance.InvokeMethod("Get_Fan", args, null);
-                return ParseFans((byte[])((ManagementBaseObject)result["Data"])[bytes]);
-            }
-            catch (Exception e) when (e is ManagementException or COMException or InvalidOperationException or InvalidCastException or NullReferenceException)
-            {
-                noFans = true;
-                return null;
-            }
-        }
+        if (noFans) return null;
+        if (Msi.Call("Get_Fan", [0]) is { } b) return ParseFans(b); // 0: the fan speed readings
+        noFans = true;
+        return null;
     }
 
     // Byte 0 is 0 on failure; then up to four 16-bit big-endian readings, each 480,000 / RPM. Two fans on MSI laptops.
