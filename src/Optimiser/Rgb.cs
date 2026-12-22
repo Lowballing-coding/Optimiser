@@ -16,7 +16,7 @@ public record RgbApp(string Name, string? Open, Lighting? Lighting, string Hint)
     public bool IsSetting => Open?.StartsWith("ms-settings:") == true;
 }
 
-// What the RGB thread did last time round: the colour (null: handed back to each app), and for each app, null if it
+// What the lighting threads last did: the colour (null: handed back to each app), and for each app, null if it
 // took the colour or why it didn't.
 public record RgbRound(Color? Colour, IReadOnlyDictionary<Lighting, string?> Results);
 
@@ -29,7 +29,7 @@ public static class Rgb
     public static readonly Color Rainbow = Color.FromArgb(0, 0, 0, 0); // not a colour: picks the rainbow
     public static readonly Color Sweep = Color.FromArgb(0, 0, 0, 1);   // nor this: the rainbow moving left to right
     public static readonly Lighting SteelSeriesGG = new SteelSeries(), LogitechGHub = new Logitech(), RedragonBoard = new Redragon();
-    static readonly Lighting[] Lightings = [SteelSeriesGG, LogitechGHub, RedragonBoard];
+    public static readonly Lighting[] Lightings = [SteelSeriesGG, LogitechGHub, RedragonBoard];
 
     // Start menu name, the name to show when it isn't in the Start menu, how Optimiser sets its colour, and a tip.
     const string NoWayIn = "This app doesn't let other programs set its colours, so the button opens it to change them there.";
@@ -54,11 +54,11 @@ public static class Rgb
 
     static readonly object gate = new();
     static Color? colour; // what the user picked; null hands lighting back to each app
-    static readonly AutoResetEvent wake = new(false);
+    static readonly AutoResetEvent[] wakes = [.. Lightings.Select(_ => new AutoResetEvent(false))];
 
     public static Color? Colour { get { lock (gate) return colour; } }
     public static RgbRound Last { get; private set; } = new(null, new Dictionary<Lighting, string?>());
-    public static event Action? Changed; // a round finished; raised on the RGB thread
+    public static event Action? Changed; // one has news; raised on a lighting thread
 
     public static void Start()
     {
@@ -73,16 +73,20 @@ public static class Rgb
             if (e.Mode == Microsoft.Win32.PowerModes.Suspend) MsiLights.Pause();
             if (e.Mode == Microsoft.Win32.PowerModes.Resume) MsiLights.Restart();
         };
-        new Thread(Loop) { IsBackground = true, Name = "RGB" }.Start();
+        foreach (var (lighting, wake) in Lightings.Zip(wakes))
+            new Thread(() => Loop(lighting, wake)) { IsBackground = true, Name = "RGB" }.Start();
     }
 
-    public static void Refresh() => wake.Set();
+    public static void Refresh()
+    {
+        foreach (var wake in wakes) wake.Set();
+    }
 
     public static void Set(Color? c)
     {
         Settings.SetText(ColourSetting, c == Rainbow ? "rainbow" : c == Sweep ? "sweep" : c is { } x ? Hex(x) : null);
         lock (gate) colour = c;
-        wake.Set();
+        Refresh();
     }
 
     public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
@@ -104,11 +108,11 @@ public static class Rgb
 
     // Windows' usual clock and sleeps move in steps of 16 ms, which made the sweep stutter. These are good to about 1 ms.
     public static long Now => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds;
-    static readonly IntPtr timer = CreateWaitableTimerExW(0, 0, 2, 0x1F0003); // 2 is high resolution
+    [ThreadStatic] static IntPtr timer; // each lighting thread has its own, for as long as Optimiser runs
 
-    // Only for the RGB thread: there's one timer.
     public static void Sleep(long ms)
     {
+        if (timer == 0) timer = CreateWaitableTimerExW(0, 0, 2, 0x1F0003); // 2 is high resolution
         var due = -ms * 10000;
         if (timer == 0 || !SetWaitableTimer(timer, due, 0, 0, 0, false) || WaitForSingleObject(timer, 1000) != 0) Thread.Sleep((int)ms);
     }
@@ -117,61 +121,62 @@ public static class Rgb
     [DllImport("kernel32.dll")] static extern bool SetWaitableTimer(IntPtr timer, in long due, int period, IntPtr done, IntPtr state, bool resume);
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);
 
-    static void Loop()
+    // One app's or keyboard's own thread, so one that's slow to answer never freezes the sweep on the others.
+    static void Loop(Lighting lighting, AutoResetEvent wake)
     {
         const int Frame = 33; // GG's own pace for these lights
         var next = Now;
-        var showing = new HashSet<Lighting>();
-        var retry = new Dictionary<Lighting, long>(); // during the rainbow or sweep, when to try an app that failed again
+        var showing = false;
         while (true)
         {
             var c = Colour;
-            if (c != Last.Colour) retry.Clear();
-            var results = new Dictionary<Lighting, string?>();
-            foreach (var lighting in Lightings)
+            string? why = null;
+            try
             {
-                // One app that doesn't answer mustn't hold the rainbow up on the others for seconds at a time.
-                if (retry.TryGetValue(lighting, out var at) && Environment.TickCount64 < at)
+                if (c is { } x)
                 {
-                    results[lighting] = Last.Results[lighting];
-                    continue;
-                }
-                try
-                {
-                    if (c is { } x)
+                    showing = true;
+                    if ((why = lighting.Missing) == null)
                     {
-                        showing.Add(lighting);
-                        if ((results[lighting] = lighting.Missing) == null)
-                        {
-                            var now = Now;
-                            if (x == Sweep) lighting.Sweep(now);
-                            else lighting.Show(x == Rainbow ? RainbowAt(now) : x);
-                        }
+                        if (x == Sweep) lighting.Sweep(Now);
+                        else lighting.Show(x == Rainbow ? RainbowAt(Now) : x);
                     }
-                    else if (showing.Remove(lighting)) lighting.Release();
                 }
-                catch (Exception e)
+                else if (showing)
                 {
-                    results[lighting] = e switch
-                    {
-                        HttpRequestException { StatusCode: { } code } => $"It turned Optimiser down (error {(int)code}).",
-                        HttpRequestException or TaskCanceledException => "It isn't running, or didn't answer.",
-                        _ => e.Message,
-                    };
-                    if (c is { A: 0 }) retry[lighting] = Environment.TickCount64 + 5000;
+                    showing = false;
+                    lighting.Release();
                 }
             }
-            var changed = c != Last.Colour || !results.SequenceEqual(Last.Results);
-            Last = new(c, results);
-            if (changed) Changed?.Invoke(); // not every round, so the page isn't redrawn for nothing
-            if (c == Sweep)
+            catch (Exception e)
+            {
+                why = e switch
+                {
+                    HttpRequestException { StatusCode: { } code } => $"It turned Optimiser down (error {(int)code}).",
+                    HttpRequestException or TaskCanceledException => "It isn't running, or didn't answer.",
+                    _ => e.Message,
+                };
+            }
+            Report(lighting, c, why);
+            if (c == Sweep && why == null)
             {
                 // Even steps, making up for how long the round took, but always with a breather for the keyboards.
                 next = Math.Max(next + Frame, Now);
                 Sleep(Math.Max(10, next - Now));
             }
-            else wake.WaitOne(c == null ? Timeout.Infinite : c == Rainbow ? 100 : 5000);
+            else wake.WaitOne(c == null ? Timeout.Infinite : c == Rainbow && why == null ? 100 : 5000);
         }
+    }
+
+    static void Report(Lighting lighting, Color? c, string? why)
+    {
+        lock (gate)
+        {
+            if (c != colour) return; // another colour was picked meanwhile
+            if (c == Last.Colour && Last.Results.TryGetValue(lighting, out var before) && before == why) return;
+            Last = new(c, new Dictionary<Lighting, string?>(c == Last.Colour ? Last.Results : new Dictionary<Lighting, string?>()) { [lighting] = why });
+        }
+        Changed?.Invoke(); // only for news, so the page isn't redrawn for nothing
     }
 
     // The RGB apps on this PC, plus Windows' own RGB settings on Windows 11 23H2 and later.
