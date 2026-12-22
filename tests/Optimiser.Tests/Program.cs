@@ -747,13 +747,16 @@ using (var listener = new System.Net.HttpListener())
         while (await socket.ReceiveAsync(buffer, default) is { MessageType: System.Net.WebSockets.WebSocketMessageType.Text } got)
         {
             heard.Add(System.Text.Encoding.UTF8.GetString(buffer, 0, got.Count));
+            if (heard[^1] == "load_freeplay") File.AppendAllText(Path.Combine(Bakkes.Folder, "bakkesmod.log"), "[AuthorativeSoccarMod] User is in freeplay\n");
             if (heard.Count == 1)
                 await socket.SendAsync(System.Text.Encoding.UTF8.GetBytes(heard[0] == "rcon_password \"secret\"" ? "authyes" : "authno"),
                     System.Net.WebSockets.WebSocketMessageType.Text, true, default);
         }
     }
+    File.WriteAllText(Path.Combine(Bakkes.Folder, "bakkesmod.log"), "started\n");
     var answering = Answer();
-    Check(Bakkes.Send(["load_freeplay", "wait 0", "tkoar_start"]).Result && answering.Wait(5000) && heard is [_, "load_freeplay", "tkoar_start"],
+    var sending = DateTime.Now;
+    Check(Bakkes.Send(["load_freeplay", "wait freeplay", "wait 0", "tkoar_start"]).Result && DateTime.Now - sending < TimeSpan.FromSeconds(15) && answering.Wait(5000) && heard is [_, "load_freeplay", "tkoar_start"],
           "commands reach BakkesMod's console in order, after its password");
 }
 

@@ -36,6 +36,8 @@ public static class Bakkes
         Regex.Match(ReadShared(Path.Combine(Folder, "cfg", "config.cfg")) ?? "", $"^{Regex.Escape(name)} \"([^\"\r\n]*)\"", RegexOptions.Multiline)
             is { Success: true } m ? m.Groups[1].Value : null;
 
+    static string Log => ReadShared(Path.Combine(Folder, "bakkesmod.log")) ?? "";
+
     // Everything the Practice tab sends. The first is on BakkesMod's list already, and makes it read the list again.
     const string Refresh = "rcon_refresh_allowed";
     public static readonly string[] Used = [Refresh, "load_training", "load_freeplay", "load_workshop", "tkoar_difficulty", "tkoar_start"];
@@ -52,7 +54,8 @@ public static class Bakkes
         File.Move(temp, Allowed, true); // BakkesMod never reads half a list
     }
 
-    // Runs the commands in order; "wait 8" waits 8 seconds. False when BakkesMod isn't there to take them.
+    // Runs the commands in order; "wait 2" waits 2 seconds, "wait freeplay" until free play has loaded. False when
+    // BakkesMod isn't there to take them.
     public static async Task<bool> Send(string[] commands, CancellationToken stop = default)
     {
         if (Config("rcon_password") is not { Length: > 0 } password) return false;
@@ -68,8 +71,15 @@ public static class Bakkes
             var reply = new byte[256];
             var got = await socket.ReceiveAsync(reply, hello.Token);
             if (Encoding.UTF8.GetString(reply, 0, got.Count) != "authyes") return false;
+            var log = Log.Length;
             foreach (var c in commands)
-                if (c.StartsWith("wait ", StringComparison.Ordinal)) await Task.Delay(TimeSpan.FromSeconds(int.Parse(c[5..])), stop);
+                if (c == "wait freeplay")
+                {
+                    // Never more than 30 seconds: TKO's drill says in the game if it's still too early.
+                    for (var end = DateTime.Now.AddSeconds(30); DateTime.Now < end && !(log <= Log.Length ? Log[log..] : Log).Contains("User is in freeplay"); )
+                        await Task.Delay(500, stop);
+                }
+                else if (c.StartsWith("wait ", StringComparison.Ordinal)) await Task.Delay(TimeSpan.FromSeconds(int.Parse(c[5..])), stop);
                 else await Say(c, stop);
             await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, stop);
             return true;
@@ -186,7 +196,7 @@ public static class Bakkes
 
     // TKO's Freeplay Analog Training (plugin 924): ghost cars to match in the air. It only starts once the free play car is there.
     public static Drill Tko(int difficulty) => new("TKO's aerial control", "Car control", 0, "Match each ghost car's angle as it reaches you.",
-        "load_freeplay", "wait 8", $"tkoar_difficulty {difficulty}", "tkoar_start") { By = "TKO" };
+        "load_freeplay", "wait freeplay", "wait 3", $"tkoar_difficulty {difficulty}", "tkoar_start") { By = "TKO" };
 }
 
 public record TkoRun(DateTime Time, string Difficulty, double Accuracy, int BestCombo);
