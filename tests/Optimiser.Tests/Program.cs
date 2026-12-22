@@ -720,16 +720,16 @@ File.Move(Path.Combine(Training.EpicManifests, "rl.item"), Path.Combine(Training
 Check(Training.GameUpdating(), "Rocket League's manifest in Pending: updating");
 Training.EpicInstalls = Path.Combine(temp, "installations.jsonl");
 Check(Training.EpicInstall() == null, "no installs log from Epic's new launcher: Rocket League isn't in it");
-string[] epicLog =
+string[] installs =
 [
     """{"version":1,"entries":3}""", """{"installationId":"f","artifactId":"Fortnite","complete":false}""",
     """{"installationId":"r","artifactId":"Sugar","complete":false,"dir":"C:\\old"}""", """{"installationId":"r","artifactId":"Sugar","complete":true,"dir":"C:\\rl"}""",
 ];
-File.WriteAllLines(Training.EpicInstalls, epicLog);
+File.WriteAllLines(Training.EpicInstalls, installs);
 Check(Training.EpicInstall()?["dir"]?.ToString() == @"C:\rl" && !Training.GameUpdating(), "Epic's new launcher: the last line about Rocket League counts, over the old manifests");
-File.WriteAllLines(Training.EpicInstalls, epicLog[..3]);
+File.WriteAllLines(Training.EpicInstalls, installs[..3]);
 Check(Training.GameUpdating(), "Epic's new launcher: an incomplete install is updating");
-File.WriteAllLines(Training.EpicInstalls, [.. epicLog, """{"installationId":"r","deleted":true}"""]);
+File.WriteAllLines(Training.EpicInstalls, [.. installs, """{"installationId":"r","deleted":true}"""]);
 Check(Training.EpicInstall() == null, "Epic's new launcher: a removed install is gone");
 File.Delete(Training.EpicInstalls);
 
