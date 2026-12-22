@@ -50,7 +50,8 @@ public static class StartupApps
                         apps.Add(new(startMenu.Value.FirstOrDefault(a => a.AppId.StartsWith(family + "!", StringComparison.OrdinalIgnoreCase)).Name
                                      ?? family.Split('_')[0].Split('.')[^1], $"Microsoft Store app, {family}", $@"{StoreApps}\{family}\{task}", "State", Store: true));
             }
-        return [.. apps.DistinctBy(a => a.Name, StringComparer.OrdinalIgnoreCase)]; // the name is the undo record's key
+        // The name is the undo record's key. An app can have several startup tasks (iCloud has five): one still on is the one to show.
+        return [.. apps.GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.FirstOrDefault(a => !IsStopped(a)) ?? g.First())];
     }
 
     // Windows' own parts (like the Windows Security icon) aren't offered.

@@ -26,8 +26,7 @@ public sealed class NvGpu : IDisposable
                 var name = new byte[96];
                 nvmlDeviceGetName(d, name, (uint)name.Length);
                 // Setting the offset it already has changes nothing, and shows whether the driver lets apps set one.
-                if (nvmlDeviceGetGpcClkVfOffset(d, out var core) == 0 && nvmlDeviceSetGpcClkVfOffset(d, core) == 0
-                    && nvmlDeviceGetMemClkVfOffset(d, out var memory) == 0 && nvmlDeviceSetMemClkVfOffset(d, memory) == 0)
+                if (Get(d, CoreClock) is { } core && Put(d, CoreClock, core) == 0 && Get(d, MemoryClock) is { } memory && Put(d, MemoryClock, memory) == 0)
                 {
                     // Laptop GPUs aim to sit at or below 87 °C, so higher means the cooling can't keep up.
                     var limit = nvmlDeviceGetTemperatureThreshold(d, 1, out var slowdown) == 0 && slowdown > 60 ? Math.Min((int)slowdown - 2, 88) : 88;
@@ -46,19 +45,37 @@ public sealed class NvGpu : IDisposable
         }
     }
 
-    public (int Core, int Memory) Offsets =>
-        (nvmlDeviceGetGpcClkVfOffset(device, out var c) == 0 ? c : 0, nvmlDeviceGetMemClkVfOffset(device, out var m) == 0 ? m : 0);
+    public (int Core, int Memory) Offsets => (Get(device, CoreClock) ?? 0, Get(device, MemoryClock) ?? 0);
 
     public void Set((int Core, int Memory) o)
     {
-        if (nvmlDeviceSetGpcClkVfOffset(device, o.Core) is var a and not 0) throw new InvalidOperationException($"The driver refused the core clock (error {a}).");
-        if (nvmlDeviceSetMemClkVfOffset(device, o.Memory) is var b and not 0) throw new InvalidOperationException($"The driver refused the memory clock (error {b}).");
+        if (Put(device, CoreClock, o.Core) is var a and not 0) throw new InvalidOperationException($"The driver refused the core clock (error {a}).");
+        if (Put(device, MemoryClock, o.Memory) is var b and not 0) throw new InvalidOperationException($"The driver refused the memory clock (error {b}).");
     }
 
     public int? Temp => nvmlDeviceGetTemperature(device, 0, out var t) == 0 ? (int)t : null;
     public int? Clock => nvmlDeviceGetClockInfo(device, 0, out var c) == 0 ? (int)c : null;
 
     public void Dispose() => nvmlShutdown();
+
+    // Nvidia's nvmlClockOffset_v1_t. P0 is the state games run in. These calls replaced nvmlDeviceSetGpcClkVfOffset and
+    // its siblings, which Peter's laptop refuses as not supported on driver 621.47 (checked 2026-12-22).
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ClockOffset { public uint Version; public int Clock, PState, MHz, Min, Max; }
+    const uint ClockOffsetV1 = 24 | 1 << 24; // its size, then the version
+    const int CoreClock = 0, MemoryClock = 2;
+
+    static int? Get(IntPtr device, int clock)
+    {
+        var o = new ClockOffset { Version = ClockOffsetV1, Clock = clock };
+        return nvmlDeviceGetClockOffsets(device, ref o) == 0 ? o.MHz : null;
+    }
+
+    static int Put(IntPtr device, int clock, int mhz)
+    {
+        var o = new ClockOffset { Version = ClockOffsetV1, Clock = clock, MHz = mhz };
+        return nvmlDeviceSetClockOffsets(device, ref o);
+    }
 
     [DllImport("nvml.dll")] static extern int nvmlInit_v2();
     [DllImport("nvml.dll")] static extern int nvmlShutdown();
@@ -67,10 +84,8 @@ public sealed class NvGpu : IDisposable
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint celsius);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetTemperatureThreshold(IntPtr device, int type, out uint celsius);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetClockInfo(IntPtr device, int clock, out uint mhz);
-    [DllImport("nvml.dll")] static extern int nvmlDeviceGetGpcClkVfOffset(IntPtr device, out int offset);
-    [DllImport("nvml.dll")] static extern int nvmlDeviceSetGpcClkVfOffset(IntPtr device, int offset);
-    [DllImport("nvml.dll")] static extern int nvmlDeviceGetMemClkVfOffset(IntPtr device, out int offset);
-    [DllImport("nvml.dll")] static extern int nvmlDeviceSetMemClkVfOffset(IntPtr device, int offset);
+    [DllImport("nvml.dll")] static extern int nvmlDeviceGetClockOffsets(IntPtr device, ref ClockOffset offset);
+    [DllImport("nvml.dll")] static extern int nvmlDeviceSetClockOffsets(IntPtr device, ref ClockOffset offset);
 }
 
 // What the Overclock page shows while a tune runs.
