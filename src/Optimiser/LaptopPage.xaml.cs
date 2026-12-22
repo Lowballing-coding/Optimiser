@@ -42,16 +42,15 @@ public partial class LaptopPage : UserControl
         for (var i = 1; i < temps.Length; i++)
         {
             var point = i;
-            var slider = new Slider { Style = (Style)FindResource("Range"), Margin = new(12, 0, 12, 0), Maximum = 100, TickFrequency = 1, SmallChange = 1, LargeChange = 5,
-                                      Minimum = i == temps.Length - 1 ? lowestAtTop : 0 };
+            var slider = new Slider { Style = (Style)FindResource("Range"), Margin = new(12, 0, 12, 0), Maximum = 100, TickFrequency = 1, SmallChange = 1, LargeChange = 5 };
             System.Windows.Automation.AutomationProperties.SetName(slider, $"{fan} speed at {temps[i]} °C");
             var label = new TextBlock { Text = $"{temps[i]} °C", Width = 44, VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("MutedText"), FontSize = 13 };
             var value = new TextBlock { Width = 40, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, FontSize = 13 };
             slider.ValueChanged += (_, _) =>
             {
                 if (showing) return;
-                drag(point, (int)slider.Value);
-                ShowCurve(curve);
+                drag(point, Math.Max((int)slider.Value, point == temps.Length - 1 ? lowestAtTop : 0));
+                ShowCurve(curve); // which also moves a slider back up to the lowest it can go
                 settle.Stop();
                 settle.Start();
             };
@@ -86,7 +85,7 @@ public partial class LaptopPage : UserControl
     {
         var buttons = Modes.Children.Cast<RadioButton>().ToList(); // in LaptopMode's order
         for (var i = 0; i < buttons.Count; i++) buttons[i].IsChecked = now is { } n && (int)n.Mode == i;
-        About.Text = now is { } m ? (string)buttons[(int)m.Mode].Tag + (m.Curve ? " A fan curve is on." : "")
+        About.Text = now is { } m ? (string)buttons[(int)m.Mode].Tag + (m.Curve ? " A fan curve is running the fans." : m.Mode == LaptopMode.Silent ? "" : " The fans are automatic.")
             : "The laptop is on a mix of settings that isn't one of MSI's modes. Pick one to set it.";
         CurveSwitch.IsChecked = now is { Curve: true };
         BoostSwitch.IsChecked = boost == true;

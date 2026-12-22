@@ -16,9 +16,9 @@
                 <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Silent" Click="OnMode"
                              Tag="MSI's quiet fan setting. On some models it also lowers the CPU's power limit, so games can run slower." />
                 <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Balanced" Click="OnMode"
-                             Tag="MSI's everyday mode, with automatic fans." />
+                             Tag="MSI's everyday mode." />
                 <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Extreme Performance" Click="OnMode"
-                             Tag="The highest power limits, with automatic fans. Best for games, and the hottest and loudest." />
+                             Tag="The highest power limits. Best for games, and the hottest and loudest." />
                 <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Super Battery" Click="OnMode"
                              Tag="The lowest power use, for time away from the charger. Slow for games." />
               </StackPanel>
