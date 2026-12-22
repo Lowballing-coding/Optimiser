@@ -244,11 +244,13 @@ public class SteelSeries : Lighting
         return running;
     }
 
+    public static volatile bool Sweeping; // the laptop's own lights are showing the sweep, rather than GG one colour at a time
     bool Direct => url == null && MsiLights.On && !Running();
 
     public override void Sweep(long ms)
     {
-        if (Direct) MsiLights.Stream(x => Rgb.SweepAt(ms, x));
+        Sweeping = Direct;
+        if (Sweeping) MsiLights.Stream(x => Rgb.SweepAt(ms, x));
         else base.Sweep(ms);
     }
 
@@ -417,14 +419,14 @@ public class Redragon : Lighting
     }
 
     // The message's ID and header, then red, green and blue for each of its 126 lights. They go down each column of six in
-    // turn, and the keys fill the first 15 columns; at gives the colour from the left (0) to the right (1).
+    // turn, and the keys fill the first 14 columns; at gives the colour from the left (0) to the right (1).
     public static byte[] Frame(Func<double, Color> at)
     {
         var frame = new byte[Board.FeatureSize];
         new byte[] { 0x08, 0x0A, 0x7A, 0x01 }.CopyTo(frame, 0);
         for (var light = 0; light < 126; light++)
         {
-            var c = at(Math.Min(1, light / 6 / 14.0));
+            var c = at(Math.Min(1, light / 6 / 13.0));
             (frame[4 + light * 3], frame[5 + light * 3], frame[6 + light * 3]) = (c.R, c.G, c.B);
         }
         return frame;
