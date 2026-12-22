@@ -749,6 +749,73 @@ Check(Heat.Zones() is var zones && zones.All(z => z.Celsius is > 15 and < 115), 
 var (busy, top) = Heat.TopProcesses(TimeSpan.FromMilliseconds(300));
 Check(busy is >= 0 and <= 100 && top.Length <= 5, "the busiest processes over a moment");
 
+// MSI's modes, on a pretend laptop: memory by address, with one address that can refuse writes.
+var realCall = Msi.Call;
+Dictionary<byte, byte> ec = new() { [Msi.Power] = 0xC4, [Msi.Fans] = 0x8D, [Msi.Saver] = 0x80 };
+var (msiFirmware, stuck, writes) = ("1544EMS1.112", (byte)0, new List<byte>());
+Msi.Call = (method, input) =>
+{
+    if (method == "Get_EC") return [1, 0, .. System.Text.Encoding.ASCII.GetBytes(msiFirmware), 0, 0];
+    if (method == "Get_Data") return [1, ec.GetValueOrDefault(input[0]), 0];
+    writes.Add(input[0]);
+    if (input[0] != stuck) ec[input[0]] = input[1];
+    return [1, 0];
+};
+Check(Msi.Current() is (LaptopMode.Extreme, true), "MSI mode read, with MSI Center's own fan curve on");
+foreach (var (mode, power, fans, saver) in new[] { (LaptopMode.Silent, 0xC1, 0x1D, 0x80), (LaptopMode.Balanced, 0xC1, 0x0D, 0x80),
+                                                   (LaptopMode.SuperBattery, 0xC2, 0x0D, 0x8F), (LaptopMode.Extreme, 0xC4, 0x0D, 0x80) })
+{
+    Msi.Set(mode);
+    Check(ec[Msi.Power] == power && ec[Msi.Fans] == fans && ec[Msi.Saver] == saver && Msi.Current() == (mode, false),
+          $"{mode} writes MSI Center's values, keeps the saver's other bits and reads back");
+}
+stuck = Msi.Power;
+Check(Throws(() => Msi.Set(LaptopMode.Silent)) && ec[Msi.Fans] == 0x0D, "a mode that doesn't take leaves the fans on automatic");
+(ec[Msi.Fans], ec[Msi.Power], stuck) = (0x1D, 0xC1, Msi.Fans);
+Check(Throws(() => Msi.Set(LaptopMode.Extreme)) && ec[Msi.Power] == 0xC1, "the power never goes up when the fans didn't go to automatic");
+stuck = 0;
+
+// Your own fan curve on the same pretend laptop.
+Check(Fans.Clean(new([0, 90, 30, 40, 200, 10], [0, 0, 0, 0, 0, 0])) is var clean && clean.Cpu.SequenceEqual([0, 90, 90, 90, 100, 100]) && clean.Gpu.SequenceEqual([0, 0, 0, 0, 0, 85]),
+      "a curve never dips, stays in 0-100% and can't go below MSI's speed at the hottest point");
+Check(Fans.Drag([0, 40, 48, 56, 64, 74], 2, 60).SequenceEqual([0, 40, 60, 60, 64, 74]) && Fans.Drag([0, 40, 48, 56, 64, 74], 3, 30).SequenceEqual([0, 30, 30, 30, 64, 74]),
+      "dragging a point takes the others along");
+Check(Fans.Preset("Quiet").Cpu.SequenceEqual([0, 28, 36, 44, 52, 74]) && Fans.Preset("Max").Gpu.SequenceEqual([0, 49, 72, 89, 100, 100]), "curve presets");
+Fans.UseMode(LaptopMode.Silent);
+Fans.UseCurve(Fans.Preset("Cool"));
+Check(Msi.Current() is (LaptopMode.Balanced, true) && ec[0x72 + 1] == 50 && ec[0x8A + 5] == 95 && ec[0x69 + 5] == 75
+      && Fans.FromLaptop()!.Cpu.SequenceEqual(Fans.Saved().Cpu), "a curve is written, kept, and moves Silent to Balanced");
+Fans.UseMode(LaptopMode.Extreme);
+Check(Msi.Current() is (LaptopMode.Extreme, true), "your curve stays on when the mode changes");
+(ec[Msi.CpuTemp], ec[Msi.GpuTemp]) = (96, 60);
+Check(!Fans.Guard() && !Fans.Guard(), "a short hot moment leaves the curve on");
+ec[Msi.CpuTemp] = 80;
+Check(!Fans.Guard(), "cooling down starts the count again");
+ec[Msi.CpuTemp] = 96;
+Check(!Fans.Guard() && !Fans.Guard() && Fans.Guard() && ec[Msi.Fans] == Msi.Auto && !Settings.Get(Fans.CurveSetting, true),
+      "95 °C for 15 seconds puts the fans back on automatic");
+Fans.UseCurve(Fans.Msis);
+Fans.DropCurve(keep: true);
+Check(ec[Msi.Fans] == Msi.Auto, "closing Optimiser takes the curve off");
+(ec[Msi.Power], ec[Msi.Fans]) = (0xC1, 0x0D); // a restart
+Fans.Restore();
+Check(Msi.Current() is (LaptopMode.Extreme, true), "and the mode and curve come back after a restart");
+stuck = 0x74;
+ec[stuck] = 1;
+Check(Throws(() => Fans.UseCurve(Fans.Preset("Cool"))) && ec[Msi.Fans] == Msi.Auto, "a curve that doesn't take leaves the fans on automatic");
+stuck = 0;
+ec[0x98] = 0x02;
+Fans.SetBoost(true);
+Check(ec[0x98] == 0x82 && Fans.BoostOn() == true, "Cooler Boost only touches its own bit");
+Fans.SetBoost(false);
+Check(ec[0x98] == 0x02, "and goes off again");
+
+msiFirmware = "1545IMS1.110";
+writes.Clear();
+Check(Throws(() => Msi.Set(LaptopMode.Balanced)) && writes.Count == 0, "nothing is written on a laptop whose firmware isn't known");
+Msi.Call = realCall;
+Check(!Msi.Supported() && Msi.Current() == null, "no MSI modes on a PC that isn't one");
+
 // The quiet profile caps turbo boost and puts it back exactly.
 QuietProfile.Cap();
 Check(QuietProfile.Capped, "quiet profile caps boost");

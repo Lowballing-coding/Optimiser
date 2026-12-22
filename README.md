@@ -13,11 +13,11 @@ It asks for administrator rights because every tweak changes a system setting.
 1. Run `Optimiser.exe`. The Dashboard scans the PC and shows how optimised it is.
 2. Press **Apply all recommended**, or switch things on one at a time on the **Optimisations** page.
 3. Restart if a tweak says it needs one (hardware-accelerated GPU scheduling does).
-4. On an MSI laptop, use the **Open MSI Center** buttons to switch on Discrete Graphics Mode and Extreme Performance. Optimiser can check the first but can't change either itself.
+4. On an MSI laptop, use the **Open MSI Center** button to switch on Discrete Graphics Mode, which Optimiser can check but not change, and pick Extreme Performance on the **Laptop** page (or in MSI Center if Optimiser doesn't know your laptop).
 
 ## What it does
 
-**Biggest wins on this laptop.** Checks for MSI's Discrete Graphics Mode (the screen wired straight to the RTX GPU, often 5 to 15% more FPS) and points you at MSI Center's Extreme Performance mode.
+**Biggest wins on this laptop.** Checks for MSI's Discrete Graphics Mode (the screen wired straight to the RTX GPU, often 5 to 15% more FPS) and points you at MSI's Extreme Performance mode.
 
 **While a game is running.** Optimiser finds your Steam and Epic games (add anything else on the **Games** page) and switches on a gaming profile while one runs:
 - Best performance power mode, with your usual mode put back when the game closes
@@ -32,7 +32,15 @@ It asks for administrator rights because every tweak changes a system setting.
 
 **In-game overlay.** Switch on **Show over games** on the Stats page and, while a game from your list is in front, stacked bars down the top-right edge show (in the style of Rocket League's performance stats) FPS and average, the 1% and 0.1% lows, CPU usage and temperature, GPU load and clock, and GPU temperature and its highest. Values are green, yellow or red, and anything heat or the charger is slowing down turns orange, with an orange bar saying what's held back. It's Optimiser's own click-through window kept on top, so nothing is added to the game and anti-cheat has nothing to object to. A game in exclusive fullscreen can hide it; borderless fullscreen shows it. On some PCs any window on top of a game makes Windows blend the game's frames with the desktop, which can add a little input lag, so turn it off for competitive play if you notice that.
 
-**Heat.** The **Heat** page shows each of Windows' own temperature sensors and, on MSI laptops, both fan speeds (read through MSI's firmware, the same readings MSI Center shows; nothing is written to the fans), with a warning when the temperature climbs and the fans don't speed up. **Watch for heat spikes** checks the sensors every 10 seconds without waking the GPU, and when one passes 90 °C it logs the time, the sensor and the five programs using the most CPU. **Quiet profile on the desktop** switches the CPU's turbo boost off in the power plan and Windows' power mode to Best power efficiency while no game runs, and lifts both the moment a game from your list starts.
+**Heat.** The **Heat** page shows each of Windows' own temperature sensors and, on MSI laptops, both fan speeds (read through MSI's firmware, the same readings MSI Center shows), with a warning when the temperature climbs and the fans don't speed up. **Watch for heat spikes** checks the sensors every 10 seconds without waking the GPU, and when one passes 90 °C it logs the time, the sensor and the five programs using the most CPU. **Quiet profile on the desktop** switches the CPU's turbo boost off in the power plan and Windows' power mode to Best power efficiency while no game runs, and lifts both the moment a game from your list starts.
+
+**Laptop.** Does MSI Center's job without opening it, on the Raider GE66 12UGS and Vector GP66 12UGS (controller firmware 1544EMS1.1xx; it stays off on anything else):
+- **Modes:** Silent, Balanced, Extreme Performance and Super Battery, with the CPU and GPU temperatures and fan speeds underneath. It doesn't include the extra GPU overclock MSI Center can add in Extreme Performance; the Overclock page does that job.
+- **Cooler Boost:** both fans at full speed until you switch it off.
+- **My fan curve:** a speed for each fan at each of MSI's temperatures, starting from Quiet, MSI's own, Cool or Max. A curve never slows down as it gets hotter and can't go below MSI's own speed at the hottest point. If the laptop stays at 95 °C for 15 seconds, the fans go back to automatic and a notification says so. The curve comes off when Optimiser closes. Silent is a fan setting itself, so a curve moves Silent to Balanced.
+- **Keep my choices after a restart or sleep:** the laptop forgets both, so Optimiser puts back what you last picked.
+
+Everything goes through MSI's own firmware interface and is read back; if something doesn't take, the fans go to automatic and the page says so. MSI Center can stay installed, but it sets its own mode when it starts. Parts of the fan curve come from [GhostDeck](https://github.com/wygodad/ghostdeck) 1.34.0 (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
 **Benchmark and FPS history.** **Run benchmark** on the Stats page loads the GPU and every CPU thread for 60 seconds and scores it, and the list shows each run's score against the one before and which switches changed in between. It only runs when you press it. **Each game over time** charts every game's average across its sessions and flags a drop of 10% or more, naming the Nvidia driver or Windows update that came in between.
 
@@ -63,9 +71,9 @@ Every switch saves the original setting before changing it, and turning the swit
 The **Backups** page lists every change with its own Undo button, plus **Undo all changes**.
 A Windows restore point is also made before the first change.
 
-The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo all changes**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
+The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo all changes**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. The Laptop page isn't on the Backups page or part of **Undo all changes** either: pick Balanced and switch My fan curve and Cooler Boost off for MSI's everyday setup. With **Keep my choices** off too, a restart clears everything the page did. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
 
-Nothing here turns off Defender or Windows Update, "cleans" the registry, overclocks the CPU, or controls the fans.
+Nothing here turns off Defender or Windows Update, "cleans" the registry or overclocks the CPU. The fans are only changed by what you pick on the Laptop page.
 
 ## Building
 

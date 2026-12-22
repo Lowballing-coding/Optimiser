@@ -1,0 +1,99 @@
+<UserControl x:Class="Optimiser.LaptopPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,0,14,28">
+      <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
+                 Text="MSI's own power and fan modes, switched here instead of in MSI Center, and your own fan curve." />
+
+      <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+        <StackPanel>
+          <TextBlock Text="Mode" Style="{StaticResource PanelTitle}" />
+          <TextBlock x:Name="Unsupported" Style="{StaticResource MutedText}" TextWrapping="Wrap" Text="Looking at your laptop…" />
+          <StackPanel x:Name="Controls" Visibility="Collapsed">
+            <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+              <StackPanel x:Name="Modes" Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Silent" Click="OnMode"
+                             Tag="MSI's quiet fan setting. On some models it also lowers the CPU's power limit, so games can run slower." />
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Balanced" Click="OnMode"
+                             Tag="MSI's everyday mode." />
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Extreme Performance" Click="OnMode"
+                             Tag="The highest power limits. Best for games, and the hottest and loudest." />
+                <RadioButton Style="{StaticResource Segment}" GroupName="LaptopModes" Content="Super Battery" Click="OnMode"
+                             Tag="The lowest power use, for time away from the charger. Slow for games." />
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="About" Margin="0,14,0,0" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Readings" Style="{StaticResource MutedText}" FontSize="13" Margin="0,8,0,0" />
+            <TextBlock x:Name="Problem" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <StackPanel x:Name="FanControls" Visibility="Collapsed">
+        <TextBlock Text="Fans" Style="{StaticResource GroupTitle}" />
+        <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,10">
+          <DockPanel>
+            <CheckBox x:Name="BoostSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnBoost"
+                      VerticalAlignment="Center" AutomationProperties.Name="Cooler Boost" />
+            <StackPanel>
+              <TextBlock Text="Cooler Boost" FontWeight="SemiBold" FontSize="15" />
+              <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left"
+                         Text="Both fans at full speed in any mode, until you switch it off. Loud. They take 10 to 25 seconds to slow down again." />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,10">
+          <StackPanel>
+            <DockPanel>
+              <CheckBox x:Name="CurveSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnCurve"
+                        VerticalAlignment="Center" AutomationProperties.Name="My fan curve" />
+              <StackPanel>
+                <TextBlock Text="My fan curve" FontWeight="SemiBold" FontSize="15" />
+                <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
+                           Text="How fast each fan runs at each temperature. It works in every mode except Silent, which is a fan setting itself, so switching this on in Silent moves you to Balanced. If the laptop stays at 95 °C for 15 seconds, the fans go back to automatic." />
+              </StackPanel>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+              <Button Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="0,0,10,0" Content="Quiet" Click="OnPreset" />
+              <Button Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="0,0,10,0" Content="MSI's own" Click="OnPreset" />
+              <Button Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="0,0,10,0" Content="Cool" Click="OnPreset" />
+              <Button Style="{StaticResource SecondaryButton}" Padding="14,6" Content="Max" Click="OnPreset" />
+            </StackPanel>
+            <UniformGrid Columns="2" Margin="0,16,0,0">
+              <StackPanel x:Name="CpuPoints" Margin="0,0,20,0">
+                <TextBlock Text="CPU fan" FontWeight="SemiBold" />
+              </StackPanel>
+              <StackPanel x:Name="GpuPoints" Margin="20,0,0,0">
+                <TextBlock Text="GPU fan" FontWeight="SemiBold" />
+              </StackPanel>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Panel}" Padding="20,16">
+          <DockPanel>
+            <CheckBox x:Name="KeepSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnKeep"
+                      VerticalAlignment="Center" AutomationProperties.Name="Keep my choices after a restart or sleep" />
+            <StackPanel>
+              <TextBlock Text="Keep my choices after a restart or sleep" FontWeight="SemiBold" FontSize="15" />
+              <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left"
+                         Text="The laptop forgets its mode and curve when it restarts. Optimiser puts back what you last picked here when it starts and after the laptop wakes. Cooler Boost isn't kept." />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+
+      <TextBlock Text="Good to know" Style="{StaticResource GroupTitle}" />
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
+                     Text="The laptop's own firmware runs the fans, even with your curve. Optimiser uses the same settings MSI Center uses and checks that each one took. If one doesn't, the fans go back to automatic." />
+          <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0"
+                     Text="MSI Center can stay installed, but it sets its own mode when it starts, and its page won't show a change made here." />
+          <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0"
+                     Text="Extreme Performance here doesn't add MSI Center's GPU overclock. The Overclock page finds one that's tested on your own GPU." />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

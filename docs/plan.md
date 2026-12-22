@@ -47,7 +47,7 @@ On launch it reads CPU, GPU(s), RAM, battery present (laptop or desktop), manufa
 11. Telemetry (DiagTrack) service off.
 12. Visual effects set to performance (optional; small gain).
 
-**Not included (not safe or not worth it):** turning off Defender or Windows Update, registry "cleaners", RAM "boosters", writing directly to the laptop's embedded controller for fan control, overclocking.
+**Not included (not safe or not worth it):** turning off Defender or Windows Update, registry "cleaners", RAM "boosters", writing directly to the laptop's embedded controller for fan control, overclocking. (Changed since: Peter approved GPU overclocking in October 2026 and MSI's modes and custom fan curves in December 2026, with a temperature cut-off.)
 
 ## Safety
 

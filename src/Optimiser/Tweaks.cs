@@ -54,10 +54,10 @@ public static class Tweaks
         },
         new()
         {
-            Name = "Extreme Performance in MSI Center",
+            Name = "Extreme Performance mode",
             Group = BiggestWins,
-            Description = "MSI's Extreme Performance scenario raises the CPU and GPU power limits and fan speeds. Optimiser "
-                        + "can't read this MSI setting, so it isn't counted in your score.",
+            Description = "MSI's Extreme Performance mode raises the CPU and GPU power limits. Switch it on the Laptop page if "
+                        + "Optimiser knows your laptop's modes, or in MSI Center if not. It isn't counted in your score.",
             AppliesTo = hw => hw.IsMsi,
             IsOn = () => false,
             CountsToScore = false,
