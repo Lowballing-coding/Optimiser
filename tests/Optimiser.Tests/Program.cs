@@ -772,7 +772,10 @@ Check(Bakkes.Maps(Path.Combine(temp, "rl"), temp) is [{ Name: "Ice Rings", Comma
 // A stand-in for BakkesMod's console: takes the password, then keeps what it's sent.
 using (var listener = new System.Net.HttpListener())
 {
-    var port = 49000 + Environment.ProcessId % 1000;
+    using var free = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); // Windows picks a port nothing uses
+    free.Start();
+    var port = ((System.Net.IPEndPoint)free.LocalEndpoint).Port;
+    free.Stop();
     listener.Prefixes.Add($"http://127.0.0.1:{port}/");
     listener.Start();
     File.WriteAllText(Path.Combine(Bakkes.Folder, "cfg", "config.cfg"), $"rcon_port \"{port}\" //\r\nrcon_password \"secret\" //\r\n");
