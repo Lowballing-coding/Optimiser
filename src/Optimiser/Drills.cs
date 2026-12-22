@@ -89,13 +89,13 @@ public static class Drills
     // What Peter asked to get better at (2026-12-22), until he picks others on the Practice tab.
     public static readonly string[] FirstGoals = ["Pop-ups", "Shooting", "Aerials", "Defence"];
 
-    // A session: car control to warm up, then the goals (the one missed most against the bot first, then those practised
-    // least this week), then the other skills if there's time. About 8 minutes a step, and the minutes always add up.
-    public static List<PracticeStep> Plan(int minutes, int level, Drill? warmUp, string[] goals, string? weak, IReadOnlyDictionary<string, int> week, DateTime day)
+    // A session: these first (a warm-up, the Coach's habit), then the goals (the weak one first, then those practised least
+    // this week), then the other skills if there's time. About 8 minutes a step, and the minutes always add up.
+    public static List<PracticeStep> Plan(int minutes, int level, Drill[] first, string[] goals, string? weak, IReadOnlyDictionary<string, int> week, DateTime day)
     {
         var skills = Skills.Where(s => Packs.Any(p => p.Skill == s)).OrderBy(s => goals.Contains(s) ? 0 : 1).ThenBy(s => goals.Contains(s) && s == weak ? 0 : 1)
             .ThenBy(s => week.GetValueOrDefault(s)); // stable: ties stay in Skills' order
-        List<Drill> drills = warmUp == null ? [] : [warmUp];
+        List<Drill> drills = [.. first];
         drills.AddRange(skills.Take(minutes * 2 / 15 - drills.Count).Select(s => Best(s, level, day)));
         return [.. drills.Select((d, i) => new PracticeStep(d, minutes / drills.Count + (i < minutes % drills.Count ? 1 : 0)))];
     }

@@ -1433,6 +1433,8 @@ public partial class MainWindow : Window
         await Save("Shot Trainer practice further down");
         ShotTrainer.ShowCoachSample();
         await Save("Shot Trainer coach");
+        ShotTrainer.OtherTabs.ScrollToEnd();
+        await Save("Shot Trainer coach further down");
         ShotTrainer.ShowLibrarySample();
         await Save("Shot Trainer library");
         ShotTrainer.ShowClipsSample();

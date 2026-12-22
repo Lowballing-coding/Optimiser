@@ -62,20 +62,19 @@ public partial class ShotTrainerPage
 
     void ShowPractice() => ShowPractice(Bakkes.Installed, Bakkes.HasPlugin("TKOAirRollPractice"), Bakkes.TkoRuns(),
         Bakkes.Maps(Training.EpicInstall()?["dir"]?.ToString(), Path.GetDirectoryName(Training.ShiftExe)!),
-        Coach.WeakSkill(Coach.Matches(), Goals), Drills.WeakSkill(Training.PerShot(Training.Attempts(), Training.Shots)),
+        Coach.Focus(Coach.Matches(), Settings.GetText(Coach.FocusSetting), DateTime.Today).Lesson, Drills.WeakSkill(Training.PerShot(Training.Attempts(), Training.Shots)),
         Drills.Week(Settings.GetList(Drills.LogSetting), DateTime.Today), (int)Training.Number(Training.Load(), "player_level", 2));
 
-    void ShowPractice(bool installed, bool tko, List<TkoRun> runs, List<Drill> maps, string? weakOnline, string? weakBot, Dictionary<string, int> week, int level)
+    void ShowPractice(bool installed, bool tko, List<TkoRun> runs, List<Drill> maps, Lesson focus, string? weakBot, Dictionary<string, int> week, int level)
     {
         foreach (RadioButton pick in MinutesPicker.Children) pick.IsChecked = (int)pick.Tag == Minutes;
         foreach (RadioButton pick in TkoPicker.Children) pick.IsChecked = (int)pick.Tag == TkoLevel;
         foreach (System.Windows.Controls.Primitives.ToggleButton chip in GoalList.Children) chip.IsChecked = Goals.Contains((string)chip.Tag);
         MinutesPicker.IsEnabled = GoalList.IsEnabled = step < 0;
-        var weak = weakOnline ?? weakBot; // real matches say more than the bot does
-        if (step < 0) plan = Drills.Plan(Minutes, level, tko ? Bakkes.Tko(TkoLevel) : null, Goals, weak, week, DateTime.Today);
-        var first = weak != null && Goals.Contains(weak);
-        practiceTitle = (first ? $"Work on {weak!.ToLowerInvariant()} first" : "Practice", $"Drills in the game, made for {Training.Levels[Math.Clamp(level, 1, 4)]}, starting with "
-            + (!first ? "the goals you've practised least this week." : weakOnline != null ? "where you're furthest behind in your online matches." : "what you miss most against the bot."));
+        var weak = Goals.Contains(focus.Skill) ? focus.Skill : weakBot; // real matches say more than the bot does
+        // A quarter of an hour has two steps, so it skips the warm-up.
+        if (step < 0) plan = Drills.Plan(Minutes, level, tko && Minutes > 15 ? [Bakkes.Tko(TkoLevel), focus.InFreePlay] : [focus.InFreePlay], Goals, weak, week, DateTime.Today);
+        practiceTitle = (focus.Title, $"This week's habit from the Coach, with your goals after it. Made for {Training.Levels[Math.Clamp(level, 1, 4)]}.");
         if (PracticeTabButton.IsChecked == true) (TabTitle.Text, TabNote.Text) = practiceTitle;
         WeekText.Text = week.Count == 0 ? "Nothing practised here in the last 7 days."
             : $"{week.Values.Sum()} min in the last 7 days: " + string.Join(", ", week.OrderByDescending(w => w.Value).Select(w => $"{w.Key.ToLowerInvariant()} {w.Value}")) + ".";
@@ -306,22 +305,78 @@ public partial class ShotTrainerPage
 
     void ShowCoach(List<Played> matches)
     {
-        (NoMatches.Visibility, CoachView.Visibility) = matches.Count == 0 ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible);
+        (NoMatches.Visibility, CoachNumbers.Visibility) = matches.Count == 0 ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible);
         NoMatches.Text = "No matches yet. Play online as usual with Optimiser running, and each match you finish is added here. It listens to Rocket League's own Stats API, which works with anti-cheat on."
             + (sample || Coach.SwitchedOn ? "" : $"\n\nThe Stats API is off at the moment. To switch it on, close the game, set PacketSendRate=10 in {Coach.SettingsFile} and open the game again.");
-        var recent = matches.TakeLast(Coach.Recent).ToList();
+        var saved = Settings.GetText(Coach.FocusSetting);
+        var (focus, since) = Coach.Focus(matches, sample ? null : saved, DateTime.Today);
+        // Fixed for the week once there's enough to pick it from.
+        if (!sample && Coach.Lately(matches).Count >= Coach.Enough && Coach.Keep(focus, since) is var keep && keep != saved) Settings.SetText(Coach.FocusSetting, keep);
+        habit = focus;
+        ShowLesson(focus);
+        LessonList.Children.Clear();
+        foreach (var lesson in Lessons.All.OrderBy(l => l == focus ? 0 : 1))
+        {
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = lesson.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            var about = new TextBlock { Text = lesson == focus ? "This week's habit" : lesson.Skill, Style = (Style)FindResource("MutedText"), FontSize = 12.5, Margin = new Thickness(0, 3, 0, 0) };
+            if (lesson == focus) about.Foreground = Paint("Accent");
+            text.Children.Add(about);
+            var row = new RadioButton { Style = (Style)FindResource("PickRow"), GroupName = "Lessons", Content = text, IsChecked = lesson == focus };
+            AutomationProperties.SetName(row, lesson.Title);
+            row.Checked += (_, _) => ShowLesson(lesson);
+            LessonList.Children.Add(row);
+        }
+
+        var recent = Coach.Lately(matches);
         var won = recent.Count(m => m.Won);
-        CoachTitle.Text = recent.Count == 1 ? "Your last match" : $"Your last {recent.Count} matches";
-        RecordText.Text = $"{won} won, {recent.Count - won} lost";
-        var rows = Coach.Compare(recent, Goals);
-        Advice.Text = recent.Count < Coach.Enough ? $"{Coach.Enough - recent.Count} more to go before there's enough to say what to work on."
-            : rows.FirstOrDefault(r => r.Weakest) is { } weak ? $"Work on {weak.Skill.ToLowerInvariant()} first: of your goals, it's where you're furthest behind the players you meet."
-            : "You're level with or ahead of the players you meet on all your goals. Pick a new one on the Practice tab, or go up a level.";
+        CoachTitle.Text = recent.Count == 0 ? "" : $"Your last {(recent.Count == 1 ? "" : $"{recent.Count} ")}{recent[0].Size}v{recent[0].Size} match{(recent.Count == 1 ? "" : "es")}";
+        coachTitle = (recent.Count == 0 ? "Coach" : $"Won {won} of your last {recent.Count}", "One habit to work on each week. Coaches keep it to one at a time, so it has a chance to stick.");
+        if (CoachTabButton.IsChecked == true) (TabTitle.Text, TabNote.Text) = coachTitle;
+        var rows = Coach.Compare(recent);
+        Advice.Text = recent.Count < Coach.Enough ? $"{Coach.Enough - recent.Count} more to go before the habit is picked from your own matches. Until then it's what Diamond players get wrong most."
+            : rows.FirstOrDefault(r => r.Weakest) is { } weak ? weak.Lesson == focus.Id ? "Your habit is where you're furthest behind the players you meet."
+                : $"You're furthest behind on this now: {Lessons.Get(weak.Lesson).Title}. It can be next week's habit."
+            : "You're level with or ahead of the players you meet on all of these.";
+        // How it's going on the habit's own number, once there are a few matches on each side of the day it started.
+        var (before, after) = (Coach.Compare([.. recent.Where(m => m.Time < since)]), recent.Where(m => m.Time >= since).ToList());
+        if (after.Count >= 3 && before.FirstOrDefault(c => c.Lesson == focus.Id) is { } then && Coach.Compare(after).FirstOrDefault(c => c.Lesson == focus.Id) is { } now)
+            Advice.Text += $" {now.What}: {then.Mine.ToString(then.Format)} before you started, {now.Mine.ToString(now.Format)} since.";
         CoachRows.ItemsSource = rows;
+
+        var goals = Coach.Against(recent);
+        AgainstPanel.Visibility = goals.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AgainstRows.ItemsSource = goals.Select(g => new { What = g.Why, Info = $"{g.Count} of {goals.Sum(a => a.Count)}", Todo = Lessons.Get(Coach.LessonFor(g.Why)).Rule }).ToList();
+        var last = matches.LastOrDefault(m => m.Goals?.Any(g => !g.Ours) == true);
+        Watch.Text = last == null ? "" : $"To watch back, from the match you {last.Result.ToLowerInvariant()} at {last.Time:HH:mm}: go to 10 seconds before "
+            + string.Join(", ", last.Goals!.Where(g => !g.Ours).Select(g => g.Clock)) + $" on the match clock, first from your teammate's view, then your own. {focus.Look}";
+
+        var tips = Coach.WhenBest(matches);
+        BestPanel.Visibility = tips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BestText.Text = string.Join("\n\n", tips);
         MatchList.ItemsSource = matches.TakeLast(10).Reverse().ToList();
     }
 
-    void OnPractise(object sender, RoutedEventArgs e) => PracticeTabButton.IsChecked = true;
+    Lesson habit = Lessons.Get(null), shown = Lessons.Get(null); // this week's, and the one on the page
+    (string Title, string Note) coachTitle = ("Coach", "");
+
+    void ShowLesson(Lesson lesson)
+    {
+        shown = lesson;
+        LessonKind.Text = lesson == habit ? "This week's habit" : lesson.Skill;
+        LessonKind.Foreground = Paint(lesson == habit ? "Accent" : "Muted");
+        (LessonTitle.Text, LessonWhy.Text, LessonRule.Text, LessonDrill.Text, LessonLook.Text) = (lesson.Title, lesson.Why, lesson.Rule, lesson.Drill, lesson.Look);
+        LessonButton.Content = lesson == habit ? "Practise it" : "Make it this week's habit";
+    }
+
+    void OnLesson(object sender, RoutedEventArgs e)
+    {
+        if (shown == habit) { PracticeTabButton.IsChecked = true; return; }
+        if (sample) return;
+        Settings.SetText(Coach.FocusSetting, Coach.Keep(shown, DateTime.Today));
+        ShowCoach();
+        OtherTabs.ScrollToHome();
+    }
 
     // The Coach tab with made-up matches.
     public void ShowCoachSample()
@@ -330,7 +385,8 @@ public partial class ShotTrainerPage
         CoachTabButton.IsChecked = true;
         var at = new DateTime(2026, 12, 20, 19, 0, 0);
         ShowCoach([.. Enumerable.Range(0, 14).Select(i => new Played(at.AddMinutes(i * 8), 2, i % 5 < 3, i % 5 < 3 ? 3 : 1, 2,
-            new(i % 3, 2 + i % 3, 1 + i % 2, 1 + i % 3, i % 4 == 0 ? 1 : 0), new(4, 9, 5, 7, 3)))]);
+            new(i % 3, 2 + i % 3, i % 2, 2 + i % 3, i % 4 == 0 ? 1 : 0, i % 2, i % 2, 30, 13, 2, 9, 2, 260), new(4, 9, 5, 7, 3, 3, 3, 86, 38, 7, 26, 6, 850),
+            11, 58, 3, 3, [new(false, "3:41", false, 9, Goal.Kickoff), new(false, i % 2 == 0 ? "0:38" : "1:52", i % 2 == 0, 40, i % 3 == 0 ? Goal.Gave : Goal.Forward)]))]);
     }
 
     // For the CI snapshot, which has no game: the second step of a session.
@@ -338,11 +394,11 @@ public partial class ShotTrainerPage
     {
         sample = true;
         PracticeTabButton.IsChecked = true;
-        plan = Drills.Plan(30, 2, Bakkes.Tko(1), Drills.FirstGoals, "Pop-ups", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
+        plan = Drills.Plan(30, 3, [Bakkes.Tko(1), Lessons.Get("goalside").InFreePlay], Drills.FirstGoals, "Pop-ups", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
         step = 1;
         ShowPractice(true, true, [new(DateTime.Today, "Medium", 47.8, 7), new(DateTime.Today, "Medium", 61, 11)],
             [.. new[] { "LethIceRings", "LethNeonHeightsRings", "DaciaSpringElectricChallenge" }.Select(m => new Drill(Bakkes.MapName(m), "Custom maps", 0, ""))],
-            "Pop-ups", null, new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 2);
+            Lessons.Get("goalside"), null, new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 3);
         Clock.Text = "6:42";
         Say($"{plan[1].Drill.Name}: 7 min left, then {plan[2].Drill.Name}.", "Good");
     }
