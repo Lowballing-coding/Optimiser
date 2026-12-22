@@ -4,7 +4,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="0,0,14,28">
       <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
-                 Text="Windows' own temperature sensors and MSI's fan speeds, a log of what was running whenever a sensor passed 90 °C, and a quiet profile that keeps the laptop cool on the desktop." />
+                 Text="The CPU and GPU temperatures and fan speeds by MSI's sensors, Windows' own sensors, a log of what was running whenever a sensor passed 90 °C, and a quiet profile that keeps the laptop cool on the desktop." />
 
       <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
         <StackPanel>
@@ -42,7 +42,7 @@
           <StackPanel>
             <TextBlock Text="Watch for heat spikes" FontWeight="SemiBold" FontSize="15" />
             <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
-                       Text="Checks the sensors every 10 seconds while Optimiser runs. When one passes 90 °C it notes the time, the sensor and the five programs using the most CPU, so a spike at idle can be traced. It doesn't wake the graphics card." />
+                       Text="Checks the sensors every 10 seconds while Optimiser runs. When the CPU or GPU passes 90 °C (or any sensor, where MSI's aren't available) it notes the time, the sensor and the five programs using the most CPU, so a spike at idle can be traced. It doesn't wake the graphics card." />
           </StackPanel>
         </DockPanel>
       </Border>

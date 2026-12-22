@@ -5,7 +5,8 @@ using System.Text.Json;
 
 namespace Optimiser;
 
-// One ACPI thermal zone: Windows' own temperature sensors, which on laptops sit by the CPU, the chipset or the charger.
+// One temperature sensor: MSI's own for the CPU and GPU, or an ACPI thermal zone, Windows' own sensors, which on laptops
+// sit by the CPU, the chipset or the charger.
 public record Zone(string Name, double Celsius);
 
 // A moment the hottest sensor passed the spike line, with what was using the CPU then.
@@ -14,7 +15,7 @@ public record Spike(DateTime At, string Zone, double Celsius, double CpuPercent,
 // The hottest reading of each day, for the weekly report.
 public record HeatDay(DateTime Day, double Max);
 
-// Watches Windows' thermal zones every 10 seconds, without waking the RTX GPU, and logs the processes running whenever
+// Watches the temperature sensors every 10 seconds, without waking the RTX GPU, and logs the processes running whenever
 // one passes 90 °C, so a spike at idle can be traced to what caused it. Also reads MSI's fan speeds.
 public static class Heat
 {
@@ -36,7 +37,7 @@ public static class Heat
         {
             Latest = Zones();
             if (Latest.Count == 0 || !Settings.Get(WatchSetting, true)) return;
-            var hottest = Latest.MaxBy(z => z.Celsius)!;
+            var hottest = Hottest(Latest)!;
             RecordDay(hottest.Celsius);
             // ponytail: one log per hot spell (2 min apart); a rolling log of every reading if a spell needs more detail
             if (hottest.Celsius < SpikeAt || DateTime.Now - lastSpike < Quiet) return;
@@ -47,8 +48,17 @@ public static class Heat
         catch { } // a watchdog that crashes the app would be worse than a missed spike
     }
 
-    // Every thermal zone Windows reports, by its short name (TZ00 and so on). Empty on PCs without any.
-    public static List<Zone> Zones()
+    const string Cpu = "CPU", Gpu = "GPU";
+
+    // The CPU and GPU by MSI's own sensors on a laptop Optimiser knows, then every thermal zone Windows reports by its short
+    // name (TZ00 and so on). Empty on PCs without any.
+    public static List<Zone> Zones() => [.. MsiZones(), .. WindowsZones()];
+
+    // The temperatures MSI Center shows, from the laptop's controller, so the GPU isn't woken. 0 is a GPU that's asleep.
+    static List<Zone> MsiZones() => !Msi.Known ? []
+        : [.. new[] { (Cpu, Msi.Read(Msi.CpuTemp)), (Gpu, Msi.Read(Msi.GpuTemp)) }.Where(r => r.Item2 is > 15 and < 115).Select(r => new Zone(r.Item1, r.Item2!.Value))];
+
+    static List<Zone> WindowsZones()
     {
         if (DateTime.Now < noZonesUntil) return [];
         try
@@ -71,7 +81,13 @@ public static class Heat
     // "ACPI\ThermalZone\TZ00_0" reads as TZ00.
     public static string ZoneName(string instance) => instance.Split('\\')[^1] is var last && last.EndsWith("_0") ? last[..^2] : last;
 
-    public static double? Hottest() => Latest.Count == 0 ? null : Latest.Max(z => z.Celsius);
+    // The hotter of the CPU and GPU where MSI's sensors say, else the hottest zone. A zone can sit by the charger or be stuck,
+    // like the one on Peter's laptop that read 95 °C while the CPU was idle.
+    public static Zone? Hottest(List<Zone> zones) => zones.Where(z => z.Name is Cpu or Gpu).DefaultIfEmpty(zones.MaxBy(z => z.Celsius)).MaxBy(z => z?.Celsius);
+    public static double? Hottest() => Hottest(Latest)?.Celsius;
+
+    // For the overlay, which asks every second: MSI's CPU sensor alone where there is one, as asking Windows' zones is slower.
+    public static double? CpuTemp() => Msi.Known && Msi.Read(Msi.CpuTemp) is > 15 and < 115 and var t ? t : Hottest(WindowsZones())?.Celsius;
 
     // Share of the whole CPU each process used over the wait, busiest five, as "name 12%", and the total.
     public static (double Cpu, string[] Top) TopProcesses(TimeSpan wait)
