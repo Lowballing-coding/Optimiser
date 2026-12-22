@@ -363,8 +363,32 @@ Check(rgbApps.Select(a => a.Name).SequenceEqual(["SteelSeries GG", "Razer Synaps
       "finds RGB apps in the Start menu, and ones Optimiser can reach that aren't in it");
 var redragon = Rgb.Match([("K530RGB Pro Firmware", @"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Redragon K530RGB Pro\Old\Update.exe"),
                           ("OemDrv", @"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Redragon K530RGB Pro\devtray.exe")], []);
-Check(redragon is [{ Name: "OemDrv", Lighting: null, Open: @"shell:AppsFolder\{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Redragon K530RGB Pro\devtray.exe" }],
+Check(redragon is [{ Name: "OemDrv", Lighting: Redragon, Open: @"shell:AppsFolder\{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Redragon K530RGB Pro\devtray.exe" }],
       "finds an RGB app by its program's folder too, but never its updater");
+var keys = Redragon.Frame(System.Windows.Media.Color.FromRgb(0xFF, 0x8A, 0x1F));
+Check(keys.Length == 382 && keys[..7].SequenceEqual(new byte[] { 0x08, 0x0A, 0x7A, 0x01, 0xFF, 0x8A, 0x1F })
+      && keys[^3..].SequenceEqual(new byte[] { 0xFF, 0x8A, 0x1F }), "a Redragon colour frame is its header, then red, green, blue for each light");
+Check(Hid.Matches(Redragon.Board, 0x0114, [1, 0xFF00, 0, 0, 382]) && !Hid.Matches(Redragon.Board, 0x1713, [1, 0xFF00, 0, 0, 382])
+      && !Hid.Matches(Redragon.Board, 0x0114, [1, 0xFF00, 0, 0, 1032]) && !Hid.Matches(MsiLights.Keyboard, 0x0104, [1, 0xFFC0, 65, 65, 525]),
+      "only lights with the exact firmware and message sizes Optimiser knows are ever opened for sending");
+
+// The laptop's lights: a wrong message can kill the keyboard backlight for good, so only steady colours may ever pass.
+var steady = MsiLights.Messages(System.Windows.Media.Color.FromRgb(0xFF, 0x8A, 0x1F), true);
+var bar = MsiLights.Messages(System.Windows.Media.Color.FromRgb(0xFF, 0x8A, 0x1F), false);
+Check(steady.Select(m => (int)m[3]).SequenceEqual([42, 19, 24, 11, 2]) && bar.Select(m => (int)m[3]).SequenceEqual([35, 2])
+      && steady[0][..17].SequenceEqual(new byte[] { 0, 0x0E, 0, 42, 0, 0xFF, 0x8A, 0x1F, 0, 0, 0, 0, 0, 0, 1, 0, 4 })
+      && steady[4][..5].SequenceEqual(new byte[] { 0, 0x0D, 0, 2, 0 }),
+      "the laptop's lights get the steady colour tables from the protocol notes, then the message that shows them");
+Check(steady.Concat(bar).All(MsiLights.Safe)
+      && steady.Concat(bar).SelectMany(m => new[] { 0, 1, 2, 3, 4 }.Select(i => { var x = m.ToArray(); x[i] ^= 0x05; return x; })).All(x => !MsiLights.Safe(x)),
+      "passes its own messages and refuses any with a changed header");
+bool Refused(int at, byte value) { var x = steady[0].ToArray(); x[at] = value; return !MsiLights.Safe(x); }
+Check(Refused(1, 0x0B) && Refused(1, 0x0C) && Refused(3, 0) && Refused(3, 43) && Refused(3, 41) && Refused(14, 0) && Refused(14, 8) && Refused(13, 1)
+      && Refused(8, 1) && Refused(510, 1) && !MsiLights.Safe(new byte[525]) && !MsiLights.Safe(new byte[65])
+      && !MsiLights.Safe([0, 0x09, .. new byte[63]]) && !MsiLights.Safe(new byte[64]),
+      "never lets an effect, an empty table, a save or a message of another size reach the laptop's lights");
+Check(new[] { "SteelSeriesGG", "SteelSeriesEngine", "steelseriesprism" }.All(SteelSeries.Drives) && !SteelSeries.Drives("Optimiser"),
+      "leaves the laptop's lights to GG while any of its programs is running");
 
 // Frame counting: present events in, frame times per game out, PresentMon's way.
 {

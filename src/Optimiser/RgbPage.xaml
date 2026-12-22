@@ -56,6 +56,18 @@
         </StackPanel>
       </Border>
 
+      <Border x:Name="DirectPanel" Style="{StaticResource Panel}" Margin="0,12,0,0" Visibility="Collapsed">
+        <DockPanel>
+          <CheckBox x:Name="DirectSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnDirect"
+                    AutomationProperties.Name="Light the laptop without SteelSeries GG" />
+          <StackPanel>
+            <TextBlock Text="Light the laptop without SteelSeries GG" FontWeight="SemiBold" FontSize="15" />
+            <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
+                       Text="When GG is closed, Optimiser lights the laptop's keyboard and light bar itself. It only sends steady colours, checks every message first and stops if one is refused. While GG is open, GG does it as before. After Hand back they keep the last colour until GG opens. Closing GG also closes its Sonar audio." />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
       <TextBlock Text="Your RGB apps" Style="{StaticResource GroupTitle}" />
       <TextBlock x:Name="Note" Style="{StaticResource MutedText}" Margin="2,0,0,0" Text="Looking for RGB apps…" />
       <ItemsControl x:Name="AppList">
