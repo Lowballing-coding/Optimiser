@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -5,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
+using Microsoft.Win32.SafeHandles;
 
 namespace Optimiser;
 
@@ -25,8 +27,9 @@ public static class Rgb
 {
     public const string ColourSetting = "RgbColour"; // "#RRGGBB" or "rainbow" while Optimiser is showing a colour
     public static readonly Color Rainbow = Color.FromArgb(0, 0, 0, 0); // not a colour: picks the rainbow
-    public static readonly Lighting SteelSeriesGG = new SteelSeries(), RazerChroma = new Razer(), LogitechGHub = new Logitech();
-    static readonly Lighting[] Lightings = [SteelSeriesGG, RazerChroma, LogitechGHub];
+    public static readonly Lighting SteelSeriesGG = new SteelSeries(), RazerChroma = new Razer(), LogitechGHub = new Logitech(),
+                                    RedragonBoard = new Redragon();
+    static readonly Lighting[] Lightings = [SteelSeriesGG, RazerChroma, LogitechGHub, RedragonBoard];
 
     // Start menu name, the name to show when it isn't in the Start menu, how Optimiser sets its colour, and a tip.
     const string NoWayIn = "This app doesn't let other programs set its colours, so the button opens it to change them there.";
@@ -45,9 +48,9 @@ public static class Rgb
         ("^Wootility", "Wootility", null,
             "Optimiser can't set a Wooting keyboard directly, but turn on Chroma Connect in Wootility's settings and it "
             + "follows the Razer Chroma colour."),
-        ("Redragon|OemDrv", "Redragon", null,
-            "This keyboard's app doesn't let other programs set its colours. Open it with the keyboard on its cable, pick a steady "
-            + "effect, untick RGB, set the colour and press Apply: the keyboard keeps it after the app closes."),
+        ("Redragon|OemDrv", "Redragon K530 Pro", RedragonBoard,
+            "Lights the keyboard itself, so its own app can stay closed. It has to be on its cable: the wireless dongle doesn't "
+            + "carry colours. After Hand back it keeps the last colour until you plug it in again."),
         ("^Alienware Command Center", "Alienware Command Center", null, NoWayIn),
         ("^(Corsair )?iCUE", "Corsair iCUE", null, NoWayIn),
         ("^(ASUS )?Armoury Crate", "Armoury Crate", null, NoWayIn),
@@ -71,8 +74,11 @@ public static class Rgb
                 colour = saved == "rainbow" ? Rainbow : (Color)ColorConverter.ConvertFromString(saved);
         }
         catch { } // not a colour; start with each app's own lighting
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Resume) MsiLights.Forget(); };
         new Thread(Loop) { IsBackground = true, Name = "RGB" }.Start();
     }
+
+    public static void Refresh() => wake.Set();
 
     public static void Set(Color? c)
     {
@@ -212,10 +218,26 @@ public class SteelSeries : Lighting
     string? url; // GameSense's address, once Optimiser is signed up
     int count;   // a fresh value each time, so GG never skips an event as a repeat
 
-    public override string? Missing => Props.Any(File.Exists) ? null : "It isn't running.";
+    public override string? Missing => Props.Any(File.Exists) || MsiLights.Present ? null : "It isn't running.";
+
+    // Any of GG's programs counts, so whenever there's doubt GG is left to drive the lights.
+    public static bool Drives(string process) => process.StartsWith("SteelSeries", StringComparison.OrdinalIgnoreCase);
+
+    static bool Running()
+    {
+        var all = Process.GetProcesses();
+        try { return all.Any(p => Drives(p.ProcessName)); }
+        finally { foreach (var p in all) p.Dispose(); }
+    }
 
     public override void Show(Color c)
     {
+        if (url == null && MsiLights.On && !Running())
+        {
+            MsiLights.Show(c);
+            return;
+        }
+        MsiLights.Forget();
         try
         {
             if (url == null)
@@ -431,4 +453,149 @@ public class Logitech : Lighting
     static extern bool LogiLedSetLighting(int redPercentage, int greenPercentage, int bluePercentage);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     static extern void LogiLedShutdown();
+}
+
+// A Redragon K530 Pro on its cable, lit directly. The only message ever sent is 0x08, one frame of colours the keyboard
+// holds in memory. Never send 0x05 or 0x06: they reach its flash and firmware. Layout: github.com/slimani-dev/k631,
+// docs/PROTOCOL.md (a board with the same messages).
+public class Redragon : Lighting
+{
+    public static readonly HidPart Board = new("vid_258a&pid_0049&mi_01", 0x0114, 0xFF00, 0, 382);
+    SafeFileHandle? board;
+
+    public override string? Missing => Hid.Paths(Board).Count > 0 ? null : "The keyboard isn't plugged in with its cable.";
+
+    public override void Show(Color c)
+    {
+        board ??= Hid.Open(Board) ?? throw new InvalidOperationException("This isn't a keyboard version Optimiser knows, so nothing was sent to it.");
+        var frame = Frame(c);
+        if (Hid.HidD_SetFeature(board, frame, frame.Length)) return;
+        Release(); // find it again next time, in case it was unplugged
+        throw new InvalidOperationException("The keyboard didn't take the colour.");
+    }
+
+    public override void Release()
+    {
+        board?.Dispose();
+        board = null;
+    }
+
+    // The message's ID and header, then red, green and blue for each of its 126 lights.
+    public static byte[] Frame(Color c)
+    {
+        var frame = new byte[Board.FeatureSize];
+        new byte[] { 0x08, 0x0A, 0x7A, 0x01 }.CopyTo(frame, 0);
+        for (var i = 4; i < frame.Length; i += 3) (frame[i], frame[i + 1], frame[i + 2]) = (c.R, c.G, c.B);
+        return frame;
+    }
+}
+
+// The MSI GE66's own keyboard and light bar, lit without SteelSeries GG. Off until switched on, and only while GG is
+// closed, so two programs never drive them at once. A malformed effect message (0x0B) has killed keyboard backlights for
+// good (github.com/Askannz/msi-perkeyrgb/issues/24), so Optimiser only ever sends steady colours: Safe checks every byte
+// of every message just before it goes, they go once per colour and seconds apart, none asks the lights to save anything
+// (0x09), and one refusal stops it. Layout: the protocol notes in github.com/StevenHrovat/msi-laptop-ec-protocols,
+// github.com/swald54000/klc-light and github.com/Negraldi/ge66-lighting, which agree on every message used here.
+public static class MsiLights
+{
+    public const string Setting = "LaptopLightsDirect";
+    public static readonly HidPart Keyboard = new("vid_1038&pid_113a&mi_00", 0x0105, 0xFFC0, 65, 525);
+    public static readonly HidPart Bar = new("vid_1038&pid_113c&mi_00", 0x0100, 0xFFC0, 65, 525);
+    const int Gap = 3000; // the keyboard's controller can hang when messages keep coming
+
+    // The keys by USB key number, in the four groups GG sends for a GE66, and the bar's 35 zones.
+    static readonly byte[][] Keys =
+    [
+        [.. Span(4, 39), .. Span(58, 63)], [.. Span(64, 82)],
+        [.. Span(41, 48), .. Span(51, 57), 102, .. Span(224, 230), 240], [40, 49, 50, 100, .. Span(135, 139), 144, 145],
+    ];
+    static readonly byte[][] Zones = [[.. Span(0, 34)]];
+
+    static readonly object gate = new();
+    static Color? shown;    // what the lights were last sent
+    static long sentAt = -Gap;
+    static string? stopped; // why it gave up, until it's switched off and on again
+
+    public static bool On => Settings.Get(Setting, false);
+    public static bool Present => Hid.Paths(Keyboard).Count > 0;
+
+    public static void Switch(bool on)
+    {
+        Settings.Set(Setting, on);
+        lock (gate) stopped = null;
+        Forget();
+        Rgb.Refresh();
+    }
+
+    // GG or a sleep may have changed the lights, so send the colour again next time, once they've had a moment.
+    public static void Forget()
+    {
+        lock (gate) (shown, sentAt) = (null, Environment.TickCount64);
+    }
+
+    public static void Show(Color c)
+    {
+        lock (gate)
+        {
+            if (stopped != null) throw new InvalidOperationException(stopped);
+            if (Rgb.Colour == Rgb.Rainbow) throw new InvalidOperationException("The laptop's lights only do the rainbow through GG. Pick one colour, or open GG.");
+            if (c == shown) return;
+            if (Environment.TickCount64 - sentAt < Gap) throw new InvalidOperationException("The laptop's lights change a few seconds apart, so this colour is on its way.");
+            using var keyboard = Hid.Open(Keyboard);
+            using var bar = Hid.Open(Bar);
+            if (keyboard == null) throw new InvalidOperationException("These aren't laptop lights Optimiser knows, so nothing was sent to them.");
+            sentAt = Environment.TickCount64;
+            if (!Send(keyboard, Messages(c, true)) || (bar != null && !Send(bar, Messages(c, false))))
+                throw new InvalidOperationException(stopped = "The laptop's lights turned a message down, so Optimiser has stopped sending. Switch this off and on to try again.");
+            shown = c;
+        }
+    }
+
+    // Checks the whole set before sending any of it.
+    static bool Send(SafeFileHandle h, List<byte[]> messages)
+    {
+        if (!messages.All(Safe)) return false;
+        foreach (var m in messages)
+        {
+            if (!(m.Length == Keyboard.FeatureSize ? Hid.HidD_SetFeature(h, m, m.Length) : Hid.HidD_SetOutputReport(h, m, m.Length))) return false;
+            Thread.Sleep(15);
+        }
+        return true;
+    }
+
+    // Tables that give each key or zone a steady colour, then the message that shows them.
+    public static List<byte[]> Messages(Color c, bool keyboard)
+    {
+        var messages = new List<byte[]>();
+        foreach (var group in keyboard ? Keys : Zones)
+        {
+            var m = new byte[Keyboard.FeatureSize];
+            (m[1], m[3]) = (0x0E, (byte)group.Length);
+            for (var i = 0; i < group.Length; i++)
+            {
+                var at = 5 + i * 12;
+                (m[at], m[at + 1], m[at + 2], m[at + 9], m[at + 11]) = (c.R, c.G, c.B, 1, group[i]);
+            }
+            if (keyboard) (m[^2], m[^1]) = (0x08, 0x39); // the ending known to work on this keyboard
+            messages.Add(m);
+        }
+        var show = new byte[Keyboard.OutputSize];
+        (show[1], show[3]) = (0x0D, 2);
+        messages.Add(show);
+        return messages;
+    }
+
+    // Whether a message is one of the two kinds above and nothing else. Written apart from Messages on purpose, so a
+    // mistake there is caught here instead of reaching the lights.
+    public static bool Safe(byte[] m)
+    {
+        if (m.Length == 65) return m[1] == 0x0D && m[3] == 2 && m.Count(b => b != 0) == 2;
+        if (m.Length != 525 || m[0] != 0 || m[1] != 0x0E || m[2] != 0 || m[3] is < 1 or > 42 || m[4] != 0) return false;
+        var end = 5 + m[3] * 12;
+        for (var at = 5; at < end; at += 12)
+            if (m[at + 9] != 1 || m[(at + 3)..(at + 9)].Any(b => b != 0) || m[at + 10] != 0) return false; // steady, no effect
+        return m[end..^2].All(b => b == 0) && (m[^2], m[^1]) is (0, 0) or (0x08, 0x39);
+    }
+
+    static IEnumerable<byte> Span(int first, int last) => Enumerable.Range(first, last - first + 1).Select(i => (byte)i);
 }

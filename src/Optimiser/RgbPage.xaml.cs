@@ -67,9 +67,11 @@ public partial class RgbPage : UserControl
     {
         if (apps != null || looking) return;
         looking = true;
-        var found = await Task.Run(Rgb.Find);
+        var (found, laptop) = await Task.Run(() => (Rgb.Find(), MsiLights.Present));
         looking = false;
         if (sample) return;
+        DirectPanel.Visibility = laptop ? Visibility.Visible : Visibility.Collapsed;
+        DirectSwitch.IsChecked = MsiLights.On;
         apps = found;
         Show(Rgb.Colour, Rgb.Last);
     }
@@ -144,6 +146,16 @@ public partial class RgbPage : UserControl
         Show(c, Rgb.Last);
     }
 
+    void OnDirect(object sender, RoutedEventArgs e)
+    {
+        try { MsiLights.Switch(DirectSwitch.IsChecked == true); }
+        catch (Exception ex)
+        {
+            DirectSwitch.IsChecked = MsiLights.On;
+            Summary.Text = $"That didn't work: {ex.Message}";
+        }
+    }
+
     void OnHandBack(object sender, RoutedEventArgs e) => Pick(null);
 
     void OnOpen(object sender, RoutedEventArgs e)
@@ -159,10 +171,12 @@ public partial class RgbPage : UserControl
         sample = true;
         apps = Rgb.Match([("SteelSeries GG", "a"), ("Razer Synapse", "b"), ("Logitech G HUB", "c"), ("Wootility", "d"),
                           ("Redragon K530RGB Pro", "e")], []);
+        DirectPanel.Visibility = Visibility.Visible;
         var orange = Presets[0].Colour;
         Show(orange, new(orange, new Dictionary<Lighting, string?>
         {
             [Rgb.SteelSeriesGG] = null, [Rgb.RazerChroma] = null, [Rgb.LogitechGHub] = "It isn't running, or didn't answer.",
+            [Rgb.RedragonBoard] = null,
         }));
     }
 }
