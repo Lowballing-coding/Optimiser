@@ -363,6 +363,8 @@ Check(redragon is [{ Name: "OemDrv", Lighting: Redragon, Open: @"shell:AppsFolde
 var keys = Redragon.Frame(_ => System.Windows.Media.Color.FromRgb(0xFF, 0x8A, 0x1F));
 Check(keys.Length == 382 && keys[..7].SequenceEqual(new byte[] { 0x08, 0x0A, 0x7A, 0x01, 0xFF, 0x8A, 0x1F })
       && keys[^3..].SequenceEqual(new byte[] { 0xFF, 0x8A, 0x1F }), "a Redragon colour frame is its header, then red, green, blue for each light");
+var naps = Enumerable.Range(0, 21).Select(_ => { var from = System.Diagnostics.Stopwatch.GetTimestamp(); Rgb.Sleep(10); return System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }).Order().ToList();
+Check(naps[10] is >= 9 and < 14, $"the sweep's sleeps are exact, not rounded up to 16 ms (10 ms took {naps[10]:F1})");
 var swept = Redragon.Frame(x => Rgb.SweepAt(0, x));
 Check(swept[7..10].SequenceEqual(swept[241..244]) && swept[7..10].SequenceEqual(new byte[] { 0xFF, 0, 0 }),
       "the Redragon's sweep runs one whole rainbow from Esc (light 1) to Backspace (light 79)");

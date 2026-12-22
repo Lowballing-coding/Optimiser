@@ -102,8 +102,25 @@ public static class Rgb
     // The sweep's colour at a place from 0 (left) to 1 (right): one whole rainbow across, moving right every 3.3 seconds.
     public static Color SweepAt(long ms, double x) => RainbowAt(ms * 3 + (long)((1 - x) * 10000));
 
+    // Windows' usual clock and sleeps move in steps of 16 ms, which made the sweep stutter. These are good to about 1 ms.
+    public static long Now => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds;
+    static readonly IntPtr timer = CreateWaitableTimerExW(0, 0, 2, 0x1F0003); // 2 is high resolution
+
+    // Only for the RGB thread: there's one timer.
+    public static void Sleep(long ms)
+    {
+        var due = -ms * 10000;
+        if (timer == 0 || !SetWaitableTimer(timer, due, 0, 0, 0, false) || WaitForSingleObject(timer, 1000) != 0) Thread.Sleep((int)ms);
+    }
+
+    [DllImport("kernel32.dll")] static extern IntPtr CreateWaitableTimerExW(IntPtr security, IntPtr name, uint flags, uint access);
+    [DllImport("kernel32.dll")] static extern bool SetWaitableTimer(IntPtr timer, in long due, int period, IntPtr done, IntPtr state, bool resume);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+
     static void Loop()
     {
+        const int Frame = 33; // GG's own pace for these lights
+        var next = Now;
         var showing = new HashSet<Lighting>();
         var retry = new Dictionary<Lighting, long>(); // during the rainbow or sweep, when to try an app that failed again
         while (true)
@@ -126,7 +143,7 @@ public static class Rgb
                         showing.Add(lighting);
                         if ((results[lighting] = lighting.Missing) == null)
                         {
-                            var now = Environment.TickCount64;
+                            var now = Now;
                             if (x == Sweep) lighting.Sweep(now);
                             else lighting.Show(x == Rainbow ? RainbowAt(now) : x);
                         }
@@ -147,7 +164,13 @@ public static class Rgb
             var changed = c != Last.Colour || !results.SequenceEqual(Last.Results);
             Last = new(c, results);
             if (changed) Changed?.Invoke(); // not every round, so the page isn't redrawn for nothing
-            wake.WaitOne(c == null ? Timeout.Infinite : c == Sweep ? 40 : c == Rainbow ? 100 : 5000);
+            if (c == Sweep)
+            {
+                // Even steps, making up for how long the round took, but always with a breather for the keyboards.
+                next = Math.Max(next + Frame, Now);
+                Sleep(Math.Max(10, next - Now));
+            }
+            else wake.WaitOne(c == null ? Timeout.Infinite : c == Rainbow ? 100 : 5000);
         }
     }
 
@@ -524,9 +547,13 @@ public static class MsiLights
     {
         lock (gate)
         {
-            if (stopped != null || keyboard == null) Start(Streamed, Color.FromRgb(0, 0, 0));
             shown = null;
-            if (!Send(keyboard!, Frames(at, true), 10) || (bar != null && !Send(bar, Frames(at, false), 0))) Stop();
+            if (stopped != null || keyboard == null)
+            {
+                Start(Streamed, Color.FromRgb(0, 0, 0));
+                return; // the colours follow next time round
+            }
+            if (!Send(keyboard, Frames(at, true), 10) || (bar != null && !Send(bar, Frames(at, false), 0))) Stop();
         }
     }
 
@@ -562,7 +589,7 @@ public static class MsiLights
         foreach (var m in messages)
         {
             if (!(m.Length == Keyboard.FeatureSize ? Hid.HidD_SetFeature(h, m, m.Length) : Hid.HidD_SetOutputReport(h, m, m.Length))) return false;
-            Thread.Sleep(pause);
+            if (m != messages[^1]) Rgb.Sleep(pause);
         }
         return true;
     }

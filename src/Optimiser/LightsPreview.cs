@@ -23,7 +23,7 @@ public class LightsPreview : FrameworkElement
     static readonly Brush Case = Paint(Color.FromRgb(0x14, 0x16, 0x1A));
     static readonly Color Unlit = Color.FromRgb(0x2C, 0x30, 0x37);
 
-    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     Color? colour;
 
     public LightsPreview()
@@ -50,7 +50,7 @@ public class LightsPreview : FrameworkElement
 
     protected override void OnRender(DrawingContext d)
     {
-        var now = Environment.TickCount64;
+        var now = Rgb.Now;
         // GG can only take one colour, so the sweep changes the laptop in step while GG has it.
         var inStep = Rgb.Last.Results.TryGetValue(Rgb.SteelSeriesGG, out var why) && why == null && !SteelSeries.Sweeping;
         d.PushTransform(new ScaleTransform(ActualWidth / Picture.Width, ActualWidth / Picture.Width));
