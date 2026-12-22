@@ -193,9 +193,17 @@ public partial class ShotTrainerPage : UserControl
     void OnTab(object sender, RoutedEventArgs e)
     {
         if (StatsTab == null) return; // the first tab is checked while the page loads
-        var tab = sender == ClipsTabButton ? ClipsTab : sender == StatsTabButton ? StatsTab : sender == LibraryTabButton ? LibraryTab
+        FrameworkElement tab = sender == ClipsTabButton ? ClipsTab : sender == StatsTabButton ? StatsTab : sender == LibraryTabButton ? LibraryTab
             : sender == PracticeTabButton ? PracticeTab : sender == CoachTabButton ? CoachTab : TrainingTab;
-        foreach (var t in new[] { PracticeTab, CoachTab, TrainingTab, LibraryTab, ClipsTab, StatsTab }) t.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
+        MinutesBox.Visibility = tab == PracticeTab ? Visibility.Visible : Visibility.Collapsed;
+        OtherTabs.Visibility = tab == PracticeTab ? Visibility.Collapsed : Visibility.Visible;
+        OtherTabs.ScrollToHome();
+        (TabTitle.Text, TabNote.Text) = tab == CoachTab ? ("Coach", "What your online matches say you should practise.")
+            : tab == TrainingTab ? ("Bot shots", "Shots with Necto, a real AI bot, defending and challenging you.")
+            : tab == LibraryTab ? ("Library", "Every shot the trainer has. Pick one to play it next.")
+            : tab == ClipsTab ? ("Clips", "Your saved shots, ready to watch, trim and colour.")
+            : tab == StatsTab ? ("Stats", "How often you make each shot.") : practiceTitle;
+        foreach (var t in new FrameworkElement[] { PracticeTab, CoachTab, TrainingTab, LibraryTab, ClipsTab, StatsTab }) t.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
         if (tab == ClipsTab) ShowClips();
         else LetGo();
         if (tab == PracticeTab && !sample) ShowPractice();
@@ -296,9 +304,9 @@ public partial class ShotTrainerPage : UserControl
         var mine = Training.PerShot(tries, Training.Shots).Where(s => s.Tries > 0).ToList();
         var best = mine.OrderByDescending(s => s.Rate).ThenByDescending(s => s.Tries).FirstOrDefault();
         var worst = mine.OrderBy(s => s.Rate).ThenByDescending(s => s.Tries).FirstOrDefault();
-        SessionDetail.Text = $"{tries[0].Time:d MMM, HH:mm}   ·   Best streak {Training.BestStreak(tries)}   ·   {clips} clip{(clips == 1 ? "" : "s")}"
-            + (best == null ? "" : $"   ·   Best: {best.Shot} ({best.Made}/{best.Tries})")
-            + (worst == null || worst == best ? "" : $"   ·   Toughest: {worst.Shot} ({worst.Made}/{worst.Tries})");
+        SessionDetail.Text = $"{tries[0].Time:d MMM, HH:mm}. Best streak {Training.BestStreak(tries)}, {clips} clip{(clips == 1 ? "" : "s")}"
+            + (best == null ? "" : $". Best: {best.Shot} ({best.Made}/{best.Tries})")
+            + (worst == null || worst == best ? "" : $". Toughest: {worst.Shot} ({worst.Made}/{worst.Tries})");
     }
 
     // Ticks only the shots that need work, and starts the trainer (or the running one picks them up at the next shot).

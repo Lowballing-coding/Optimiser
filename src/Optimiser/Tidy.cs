@@ -8,7 +8,7 @@ namespace Optimiser;
 // One part of the health score: points out of a maximum, and what it found.
 public record HealthItem(string Name, int Points, int Max, string Detail);
 
-// The Dashboard's health score: temperatures, whether the Nvidia driver is the newest, memory channels, startup apps, free disk space and Windows updates.
+// Home's health score: temperatures, whether the Nvidia driver is the newest, memory channels, startup apps, free disk space and Windows updates.
 // Each part only counts when this PC has it, so a desktop without an Nvidia GPU isn't marked down for its driver.
 public static class Health
 {

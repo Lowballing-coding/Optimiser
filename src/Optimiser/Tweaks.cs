@@ -12,6 +12,7 @@ public class Optimisation
 {
     public required string Name { get; init; }
     public required string Description { get; init; }
+    public string Short { get; init; } = ""; // a few words for lists, where the description doesn't fit
     public required string Group { get; init; }
     public Func<Hardware, bool> AppliesTo { get; init; } = _ => true;
     public required Func<bool> IsOn { get; init; }
@@ -43,6 +44,7 @@ public static class Tweaks
         new()
         {
             Name = "Discrete Graphics Mode",
+            Short = "The screen straight on the RTX GPU",
             Group = BiggestWins,
             Description = "Connects the laptop screen straight to the RTX GPU instead of passing every frame through the "
                         + "Intel graphics, which is often 5 to 15% more FPS on the built-in screen. Switch it under GPU Switch "
@@ -55,6 +57,7 @@ public static class Tweaks
         new()
         {
             Name = "Extreme Performance mode",
+            Short = "MSI's highest power limits",
             Group = BiggestWins,
             Description = "MSI's Extreme Performance mode raises the CPU and GPU power limits. Optimiser doesn't know this laptop's "
                         + "modes, so switch it in MSI Center. It isn't counted in your score.",
@@ -70,6 +73,7 @@ public static class Tweaks
         new()
         {
             Name = "Full refresh rate only while gaming",
+            Short = "A slower screen on the desktop, so it runs cooler",
             Group = WhileGaming,
             Description = "Runs the screen at its lowest refresh rate on the desktop and switches to its fastest while a game "
                         + "from the Games list runs. The graphics card's memory slows right down at the lower rate, so the "
@@ -91,6 +95,7 @@ public static class Tweaks
         new()
         {
             Name = "Extreme Performance while gaming",
+            Short = "Raises the CPU and GPU power limits",
             Group = WhileGaming,
             Description = "Switches the laptop to MSI's Extreme Performance mode while a game from the Games list runs, which raises the "
                         + "CPU and GPU power limits, then goes back to the mode it was in. The fans get louder while you play. It "
@@ -112,6 +117,7 @@ public static class Tweaks
         new()
         {
             Name = QuietName,
+            Short = "Turbo boost off until a game starts",
             Group = WhileGaming,
             Description = "While no game is running, switches the CPU's turbo boost off and Windows' power mode to Best power "
                         + "efficiency, so the laptop runs cooler and quieter. Both lift the moment a game from the Games list "
@@ -124,18 +130,19 @@ public static class Tweaks
         SettingSwitch("Best performance power mode", WhileGaming,
             "Switches Windows' power mode to Best performance while a game runs, then puts your usual mode back when it "
             + "closes. Higher clocks while you play, normal battery life the rest of the time.",
-            GameWatcher.PowerModeSetting),
+            GameWatcher.PowerModeSetting, about: "Higher clocks while you play"),
         SettingSwitch("Never power-throttle games", WhileGaming,
             "Windows can treat a game as background work, for example while you alt-tab, and slow it down. On Intel 12th "
             + "gen and newer it also moves it onto the slower efficiency cores. This tells Windows never to do that to games.",
-            GameWatcher.NoThrottleSetting),
+            GameWatcher.NoThrottleSetting, about: "Keeps games on the fast cores"),
         SettingSwitch("High priority for games", WhileGaming,
             "Gives running games High CPU priority, so browsers, launchers and updaters wait their turn instead of taking "
             + "time from the game.",
-            GameWatcher.PrioritySetting),
+            GameWatcher.PrioritySetting, about: "Games get the CPU first"),
         new()
         {
             Name = GpuTweakName,
+            Short = "Never on the built-in graphics",
             Group = WhileGaming,
             Description = "Sets every game to High performance in Windows' graphics settings, so none of them can end up on the "
                         + "built-in graphics by mistake. Games you install later get it the first time you play them.",
@@ -157,25 +164,26 @@ public static class Tweaks
             "Windows' own gaming mode. It stops Windows Update installing drivers or showing restart prompts mid-game and "
             + "gives the game more of the CPU.",
             [(@"HKEY_CURRENT_USER\Software\Microsoft\GameBar", "AutoGameModeEnabled", 1),
-             (@"HKEY_CURRENT_USER\Software\Microsoft\GameBar", "AllowAutoGameMode", 1)]),
+             (@"HKEY_CURRENT_USER\Software\Microsoft\GameBar", "AllowAutoGameMode", 1)], about: "No driver installs or restart prompts mid-game"),
         RegistryTweak(backup, "Turn off background game recording", WindowsSettings,
             "Stops the Xbox Game Bar from constantly recording the last few minutes of gameplay in the background, which "
             + "costs GPU time and disk writes. You can still take screenshots and clips by hand.",
             [(@"HKEY_CURRENT_USER\System\GameConfigStore", "GameDVR_Enabled", 0),
-             (@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0)]),
+             (@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0)], about: "Saves GPU time and disk writes"),
         RegistryTweak(backup, "Hardware-accelerated GPU scheduling", WindowsSettings,
             "Lets the graphics card manage its own memory and work queue instead of Windows doing it, which lowers "
             + "latency and can smooth out frame times. Needs a restart.",
             [(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2)],
-            appliesTo: hw => hw.HasDedicatedGpu, needsRestart: true),
+            appliesTo: hw => hw.HasDedicatedGpu, needsRestart: true, about: "Lower latency, smoother frame times"),
         RegistryTweak(backup, "Turn off Windows telemetry", WindowsSettings,
             "Stops the Connected User Experiences and Telemetry service, which collects and uploads usage data in the "
             + "background. A small saving in CPU and disk use.",
             [(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\DiagTrack", "Start", 4)],
-            after: on => Run("sc.exe", on ? "stop DiagTrack" : "start DiagTrack")),
+            after: on => Run("sc.exe", on ? "stop DiagTrack" : "start DiagTrack"), about: "Less running in the background"),
         new()
         {
             Name = WindowedGames,
+            Short = "Less input lag in borderless games",
             Group = WindowsSettings,
             Description = "A Windows 11 setting that runs borderless and windowed games the way fullscreen ones run, which lowers "
                         + "input lag. It's under Graphics in Windows' display settings.",
@@ -191,7 +199,7 @@ public static class Tweaks
             "Windows moves the pointer further when you move the mouse quickly (\"Enhance pointer precision\"), so the same "
             + "hand movement can turn a different amount in a game. Off makes aiming with a mouse consistent.",
             [(Mouse, "MouseSpeed", "0"), (Mouse, "MouseThreshold1", "0"), (Mouse, "MouseThreshold2", "0")],
-            after: _ => ApplyMouse()),
+            after: _ => ApplyMouse(), about: "The same hand movement, the same turn"),
         .. StartupApps.Find().Select(app => StartupApps.Tweak(backup, app)),
     ];
 
@@ -203,6 +211,7 @@ public static class Tweaks
         return new()
         {
             Name = RefreshRateName,
+            Short = "The screen at its fastest",
             Group = BiggestWins,
             Description = (slow != null ? $"Your screen can run at {slow.MaxHz} Hz but is set to {slow.Hz} Hz. " : "")
                         + "A higher refresh rate shows more of the frames your GPU draws, so games look smoother and react "
@@ -235,6 +244,7 @@ public static class Tweaks
         return new()
         {
             Name = "Up-to-date Nvidia driver",
+            Short = "Fixes and speed-ups for new games",
             Group = BiggestWins,
             Description = (installed != null && latest != null
                               ? behind ? $"Nvidia driver {latest} is out and you have {installed}. " : $"You have Nvidia's newest driver, {installed}. "
@@ -274,6 +284,7 @@ public static class Tweaks
     static Optimisation Background(string group) => new()
     {
         Name = BackgroundName,
+        Short = "Starts in the tray, so the gaming profile works",
         Group = group,
         Description = "The gaming profile only works while Optimiser is running. This starts it in the system tray when you "
                     + "sign in, and closing the window leaves it running there. Neither that nor opening it from the taskbar "
@@ -306,9 +317,10 @@ public static class Tweaks
     // A switch made of registry values. On = every value already matches; off = undo from the backup.
     public static Optimisation RegistryTweak(Backup backup, string name, string group, string description,
         (string Key, string Name, object Value)[] values,
-        Func<Hardware, bool>? appliesTo = null, bool needsRestart = false, Action<bool>? after = null) => new()
+        Func<Hardware, bool>? appliesTo = null, bool needsRestart = false, Action<bool>? after = null, string about = "") => new()
     {
         Name = name,
+        Short = about,
         Group = group,
         Description = description,
         AppliesTo = appliesTo ?? (_ => true),
@@ -330,9 +342,10 @@ public static class Tweaks
 
     // Optimiser's own behaviour switches (stored in Settings), on unless turned off.
     public static Optimisation SettingSwitch(string name, string group, string description, string setting,
-        Func<Hardware, bool>? appliesTo = null) => new()
+        Func<Hardware, bool>? appliesTo = null, string about = "") => new()
     {
         Name = name,
+        Short = about,
         Group = group,
         Description = description,
         AppliesTo = appliesTo ?? (_ => true),

@@ -22,6 +22,7 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Resource Include="Assets\optimiser.ico" />
+    <Resource Include="Assets\*.ttf" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" /> <!-- the licence has to travel with the exe -->
     <PackageReference Include="System.Management" Version="10.0.12" />
   </ItemGroup>

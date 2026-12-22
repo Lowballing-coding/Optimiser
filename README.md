@@ -10,14 +10,16 @@ It asks for administrator rights because every tweak changes a system setting.
 
 ## Getting started
 
-1. Run `Optimiser.exe`. The Dashboard scans the PC and shows how optimised it is.
-2. Press **Apply all recommended**, or switch things on one at a time on the **Optimisations** page.
+1. Run `Optimiser.exe`. **Home** scans the PC and shows how optimised it is, with a live drawing of the laptop's insides: CPU and GPU temperatures, fan speeds, memory and drives.
+2. Press **Apply all**, or switch things on one at a time on the **Optimisations** page.
 3. Restart if a tweak says it needs one (hardware-accelerated GPU scheduling does).
 4. On an MSI laptop, use the **Open MSI Center** button to switch on Discrete Graphics Mode, which Optimiser can check but not change, and pick Extreme Performance on the **Laptop** page (or in MSI Center if Optimiser doesn't know your laptop).
 
 ## What it does
 
 **Biggest wins on this laptop.** Checks for MSI's Discrete Graphics Mode (the screen wired straight to the RTX GPU, often 5 to 15% more FPS) and points you at MSI's Extreme Performance mode if Optimiser can't switch it for you.
+
+**Full speed.** If the CPU's turbo boost is off or the laptop is in Super Battery, Home says what's holding it back, and **Restore full speed** turns boost back on and picks Balanced.
 
 **While a game is running.** Optimiser finds your Steam, Epic, EA, Ubisoft and GOG games (add anything else, such as Xbox or Battle.net games, on the **Games** page) and switches on a gaming profile while one runs:
 - Best performance power mode, with your usual mode put back when the game closes
@@ -51,7 +53,7 @@ Everything goes through MSI's own firmware interface and is read back; if someth
 
 **Nvidia driver check.** Each time Optimiser starts (it starts when you sign in) and each time the laptop wakes from sleep, it asks Nvidia's driver site for the newest Game Ready driver for your GPU, the same lookup as nvidia.com's driver page. If it's newer than yours, a notification says so, at most once a day, and **Up-to-date Nvidia driver** on the Optimisations page opens the NVIDIA App to install it. It only reads; nothing is downloaded or installed. If Nvidia's site can't be reached it goes by the driver's age instead.
 
-**PC health, cleanup and weekly report.** The Dashboard scores temperatures, whether the Nvidia driver is the newest, whether memory runs dual-channel (one stick with a slot free halves its bandwidth), startup apps, free disk space and Windows updates out of 100. **Disk cleanup** finds temp files over a week old, shader caches over a month old and leftover Nvidia and AMD driver installers, lists them with their sizes, and deletes only the ones you leave switched on when you press Delete. **This week** sums up the hottest temperature and heat spikes, each game's FPS against the week before, and what changed, and a notification brings it once a week.
+**PC health, cleanup and weekly report.** Home scores temperatures, whether the Nvidia driver is the newest, whether memory runs dual-channel (one stick with a slot free halves its bandwidth), startup apps, free disk space and Windows updates out of 100. **Disk cleanup** finds temp files over a week old, shader caches over a month old and leftover Nvidia and AMD driver installers, lists them with their sizes, and deletes only the ones you leave switched on when you press Delete. **This week** sums up the hottest temperature and heat spikes, each game's FPS against the week before, and what changed, and a notification brings it once a week.
 
 **RGB.** One page for every RGB app on the PC. Pick a colour and Optimiser shows it on SteelSeries GG (MSI laptop keyboards and SteelSeries gear) and Logitech G HUB, using the ways each app offers other programs, and keeps it there while it runs. A live preview shows what the laptop's keyboard, its light bar and the Redragon should look like. **Rainbow sweep** runs a rainbow from left to right across the Redragon, the laptop's keyboard and its light bar together (the laptop needs GG closed and the switch below). A Redragon K530 Pro on its cable is lit directly, without its app: only colours are sent, nothing is saved on the keyboard, and any other keyboard or firmware is left alone. **Hand back to each app** puts their own lighting back (the Redragon keeps the last colour until it's plugged in again). **Light the laptop without SteelSeries GG** (off by default) does the MSI GE66's own keyboard and light bar directly while GG and MSI's Mystic Light are closed: every message checked first, never an effect message (a bad one can damage these lights) or a request to save anything, and it stops if one is refused. Apps without a way in (Wootility, iCUE, Armoury Crate and others) get a button that opens them.
 
@@ -73,10 +75,10 @@ Switching background mode off removes the startup task and the installed copy.
 ## Undoing things
 
 Every switch saves the original setting before changing it, and turning the switch off puts it back exactly.
-The **Backups** page lists every change with its own Undo button, plus **Undo all changes**.
+The **Backups** page lists every change with its own Undo button, plus **Undo everything**.
 A Windows restore point is also made before the first change.
 
-The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo all changes**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. "Extreme Performance while gaming" goes back to the mode from before when the game closes, when you switch it off and when Optimiser closes. The Laptop page isn't on the Backups page or part of **Undo all changes** either: pick Balanced and switch My fan curve and Cooler Boost off for MSI's everyday setup. With **Keep my choices** off too, a restart clears everything the page did. The commands Practice adds to BakkesMod's `rcon_commands.cfg` can be deleted from that file at any time; they come back with the next drill. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
+The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo everything**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. "Extreme Performance while gaming" goes back to the mode from before when the game closes, when you switch it off and when Optimiser closes. **Restore full speed** on Home isn't saved either: it sets turbo boost to Aggressive, Windows' usual setting, only where it was off, and switches Super Battery to Balanced. The quiet profile, or Super Battery on the Laptop page, goes back the other way. The Laptop page isn't on the Backups page or part of **Undo everything** either: pick Balanced and switch My fan curve and Cooler Boost off for MSI's everyday setup. With **Keep my choices** off too, a restart clears everything the page did. The commands Practice adds to BakkesMod's `rcon_commands.cfg` can be deleted from that file at any time; they come back with the next drill. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
 
 Nothing here turns off Defender or Windows Update, "cleans" the registry or overclocks the CPU. The fans are only changed by what you pick on the Laptop page.
 

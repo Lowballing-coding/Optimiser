@@ -26,12 +26,13 @@ public sealed class Stats : IDisposable
     readonly IntPtr powerModeRegistration;
     volatile int powerMode = -1;
 
-    public Stats()
+    // gpu: false leaves the GPU asleep, for what only needs the rest.
+    public Stats(bool gpu = true)
     {
-        try
+        if (gpu) try
         {
-            hasGpu = nvmlInit_v2() == 0 && nvmlDeviceGetHandleByIndex_v2(0, out gpu) == 0;
-            hasLimits = hasGpu && nvmlDeviceGetCurrentClocksEventReasons(gpu, out _) == 0;
+            hasGpu = nvmlInit_v2() == 0 && nvmlDeviceGetHandleByIndex_v2(0, out this.gpu) == 0;
+            hasLimits = hasGpu && nvmlDeviceGetCurrentClocksEventReasons(this.gpu, out _) == 0;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {

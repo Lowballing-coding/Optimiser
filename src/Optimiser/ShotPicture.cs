@@ -11,7 +11,7 @@ namespace Optimiser;
 public sealed class ShotPicture : FrameworkElement
 {
     const double HalfLength = 5120, Width2 = 4096;
-    static readonly Brush Blue = Frozen(new SolidColorBrush(Color.FromRgb(0x4D, 0xA3, 0xFF)));
+    static readonly Brush Blue = Frozen(new SolidColorBrush(Color.FromRgb(0x8F, 0xC1, 0xD4)));
     ShotInfo? shot;
     BitmapImage? image;
 

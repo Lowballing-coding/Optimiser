@@ -1,0 +1,98 @@
+<UserControl x:Class="Optimiser.Cutaway"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Optimiser">
+  <UserControl.Resources>
+    <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="LineHeight" Value="Auto" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    </Style>
+    <Style x:Key="Pipe" TargetType="Path">
+      <Setter Property="Stroke" Value="{Binding Tag, ElementName=Drawing}" />
+      <Setter Property="StrokeThickness" Value="9" />
+      <Setter Property="StrokeStartLineCap" Value="Round" />
+      <Setter Property="StrokeEndLineCap" Value="Round" />
+    </Style>
+    <Style x:Key="Cell" TargetType="ProgressBar">
+      <Setter Property="Margin" Value="3,0" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Border x:Name="PART_Track" CornerRadius="4" Background="#2A2E32">
+              <Border x:Name="PART_Indicator" CornerRadius="4" Background="#3A4046" HorizontalAlignment="Left" />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <Viewbox>
+    <!-- The laptop from below with its cover off, drawn at 700 by 500 and scaled to fit. The Tag is the heat pipes' colour. -->
+    <Canvas x:Name="Drawing" Width="700" Height="500">
+        <Rectangle Canvas.Left="1" Canvas.Top="1" Width="698" Height="498" RadiusX="20" RadiusY="20" Fill="{StaticResource Recess}" Stroke="#4A5057" StrokeThickness="1.5" />
+        <Rectangle Canvas.Left="12" Canvas.Top="12" Width="676" Height="476" RadiusX="11" RadiusY="11" Fill="#1F2226" Stroke="#2C3035" />
+        <Path Data="M196,34h308v160l22,22v74H174v-74l22,-22z" Fill="#23282B" Stroke="#353B40" />
+        <Path Data="M44,20v18M49,20v18M54,20v18M59,20v18M64,20v18M69,20v18M74,20v18M79,20v18M84,20v18M89,20v18M94,20v18M99,20v18M104,20v18M109,20v18M114,20v18M119,20v18M124,20v18M129,20v18M134,20v18M139,20v18M144,20v18M149,20v18M154,20v18M159,20v18M164,20v18M169,20v18M174,20v18M179,20v18M184,20v18M189,20v18M194,20v18M508,20v18M513,20v18M518,20v18M523,20v18M528,20v18M533,20v18M538,20v18M543,20v18M548,20v18M553,20v18M558,20v18M563,20v18M568,20v18M573,20v18M578,20v18M583,20v18M588,20v18M593,20v18M598,20v18M603,20v18M608,20v18M613,20v18M618,20v18M623,20v18M628,20v18M633,20v18M638,20v18M643,20v18M648,20v18M653,20v18M658,20v18M20,62h16M20,67h16M20,72h16M20,77h16M20,82h16M20,87h16M20,92h16M20,97h16M20,102h16M20,107h16M20,112h16M20,117h16M20,122h16M20,127h16M20,132h16M20,137h16M20,142h16M20,147h16M20,152h16M20,157h16M20,162h16M20,167h16M20,172h16M20,177h16M20,182h16M20,187h16M664,62h16M664,67h16M664,72h16M664,77h16M664,82h16M664,87h16M664,92h16M664,97h16M664,102h16M664,107h16M664,112h16M664,117h16M664,122h16M664,127h16M664,132h16M664,137h16M664,142h16M664,147h16M664,152h16M664,157h16M664,162h16M664,167h16M664,172h16M664,177h16M664,182h16M664,187h16" Stroke="#5B636A" StrokeThickness="2" />
+        <Path Style="{StaticResource Pipe}" Opacity="0.95" Data="M44,30H190Q206,30 214,46L222,66Q228,78 246,78H456Q474,78 480,64L486,46Q496,30 512,30H656" />
+        <Path Style="{StaticResource Pipe}" Opacity="0.83" Data="M48,30H184Q202,30 212,54L222,82Q228,94 246,94H456Q474,94 480,80L488,54Q499,30 517,30H652" />
+        <Path Style="{StaticResource Pipe}" Opacity="0.71" Data="M52,30H178Q198,30 210,62L222,98Q228,110 246,110H456Q474,110 480,96L490,62Q502,30 522,30H648" />
+        <local:FanPicture x:Name="Fan1" Canvas.Left="37" Canvas.Top="51" Width="154" Height="154" />
+        <Ellipse Canvas.Left="86" Canvas.Top="100" Width="56" Height="56" Fill="{StaticResource Bg}" />
+        <StackPanel Canvas.Left="86" Canvas.Top="109" Width="56">
+          <TextBlock x:Name="Rpm1" Text="–" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Text="RPM" Style="{StaticResource Note}" FontSize="11" HorizontalAlignment="Center" />
+        </StackPanel>
+        <local:FanPicture x:Name="Fan2" Canvas.Left="509" Canvas.Top="51" Width="154" Height="154" />
+        <Ellipse Canvas.Left="558" Canvas.Top="100" Width="56" Height="56" Fill="{StaticResource Bg}" />
+        <StackPanel Canvas.Left="558" Canvas.Top="109" Width="56">
+          <TextBlock x:Name="Rpm2" Text="–" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Text="RPM" Style="{StaticResource Note}" FontSize="11" HorizontalAlignment="Center" />
+        </StackPanel>
+        <Border x:Name="CpuDie" Canvas.Left="226" Canvas.Top="66" Width="122" Height="104" CornerRadius="6" Background="#2E3338" BorderThickness="1.5"
+                BorderBrush="{StaticResource Edge}">
+          <StackPanel Margin="13,8,6,0">
+            <TextBlock Text="CPU" FontSize="13" FontWeight="SemiBold" />
+            <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Figure}" FontSize="36" Margin="-1,0,0,0" />
+            <TextBlock x:Name="CpuNote" Style="{StaticResource Note}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+        <Border x:Name="GpuDie" Canvas.Left="362" Canvas.Top="66" Width="122" Height="104" CornerRadius="6" Background="#2E3338" BorderThickness="1.5"
+                BorderBrush="{StaticResource Edge}">
+          <StackPanel Margin="13,8,6,0">
+            <TextBlock Text="GPU" FontSize="13" FontWeight="SemiBold" />
+            <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Figure}" FontSize="36" Margin="-1,0,0,0" />
+            <TextBlock x:Name="GpuNote" Style="{StaticResource Note}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+        <Rectangle x:Name="Stick1" Canvas.Left="196" Canvas.Top="222" Width="150" Height="24" RadiusX="3" RadiusY="3" Fill="#33393E" Stroke="#5B636A" />
+        <Path x:Name="Chips1" Fill="#4A5157" Data="M204,227h12v14h-12zM221,227h12v14h-12zM238,227h12v14h-12zM255,227h12v14h-12zM272,227h12v14h-12zM289,227h12v14h-12zM306,227h12v14h-12zM323,227h12v14h-12z" />
+        <TextBlock x:Name="Slot1" Canvas.Left="196" Canvas.Top="253" Width="150" Style="{StaticResource Note}" />
+        <Rectangle x:Name="Stick2" Canvas.Left="354" Canvas.Top="222" Width="150" Height="24" RadiusX="3" RadiusY="3" Fill="#33393E" Stroke="#5B636A" />
+        <Path x:Name="Chips2" Fill="#4A5157" Data="M362,227h12v14h-12zM379,227h12v14h-12zM396,227h12v14h-12zM413,227h12v14h-12zM430,227h12v14h-12zM447,227h12v14h-12zM464,227h12v14h-12zM481,227h12v14h-12z" />
+        <TextBlock x:Name="Slot2" Canvas.Left="354" Canvas.Top="253" Width="150" Style="{StaticResource Note}" />
+
+        <Rectangle Canvas.Left="38" Canvas.Top="248" Width="118" Height="28" RadiusX="3" RadiusY="3" Fill="#2B3034" Stroke="#4A5157" />
+        <Rectangle Canvas.Left="46" Canvas.Top="254" Width="30" Height="16" Fill="#454C52" />
+        <Rectangle Canvas.Left="82" Canvas.Top="254" Width="30" Height="16" Fill="#454C52" />
+        <TextBlock x:Name="Disk" Canvas.Left="38" Canvas.Top="282" Style="{StaticResource Note}" />
+        <Rectangle Canvas.Left="544" Canvas.Top="248" Width="118" Height="28" RadiusX="3" RadiusY="3" Fill="#2B3034" Stroke="#4A5157" />
+        <Path Data="M556,262h20M582,256v12M590,256v12M598,256v12" Stroke="#5B636A" StrokeThickness="3" />
+        <TextBlock x:Name="Ping" Canvas.Left="544" Canvas.Top="282" Style="{StaticResource Note}" Text="Measuring ping" />
+
+        <Canvas x:Name="Battery">
+          <Rectangle Canvas.Left="38" Canvas.Top="326" Width="624" Height="122" RadiusX="8" RadiusY="8" Fill="{StaticResource Bg}" Stroke="#4A5057" />
+          <UniformGrid x:Name="Cells" Canvas.Left="43" Canvas.Top="334" Width="614" Height="106" Rows="1">
+            <ProgressBar Style="{StaticResource Cell}" Minimum="0" Maximum="25" />
+            <ProgressBar Style="{StaticResource Cell}" Minimum="25" Maximum="50" />
+            <ProgressBar Style="{StaticResource Cell}" Minimum="50" Maximum="75" />
+            <ProgressBar Style="{StaticResource Cell}" Minimum="75" Maximum="100" />
+          </UniformGrid>
+          <TextBlock x:Name="Charge" Canvas.Left="60" Canvas.Top="348" FontWeight="SemiBold" />
+          <TextBlock x:Name="Mains" Canvas.Left="60" Canvas.Top="369" Style="{StaticResource Note}" />
+        </Canvas>
+        <Rectangle x:Name="LightBar" Canvas.Left="60" Canvas.Top="466" Width="580" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="{StaticResource Line}" />
+    </Canvas>
+  </Viewbox>
+</UserControl>

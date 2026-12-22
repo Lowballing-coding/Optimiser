@@ -9,10 +9,11 @@ namespace Optimiser;
 public sealed class StatTile : Border
 {
     const int Seconds = 60;
-    readonly TextBlock value = new() { FontSize = 28, FontWeight = FontWeights.SemiBold };
+    readonly TextBlock value = new() { Style = (Style)Application.Current.FindResource("Figure") };
     readonly TextBlock unit = new() { FontSize = 13, Margin = new Thickness(8, 0, 0, 5), VerticalAlignment = VerticalAlignment.Bottom };
     readonly TextBlock warning = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     readonly ColumnDefinition filled = new(), empty = new();
+    readonly Grid meter;
     readonly Polyline? trend;
     readonly Queue<double> history = new();
 
@@ -32,11 +33,12 @@ public sealed class StatTile : Border
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = new TransformGroup { Children = { Lift, Move } };
         Style = (Style)Application.Current.FindResource("Panel");
-        Margin = new Thickness(6, 0, 6, 12);
+        Background = (Brush)Application.Current.FindResource("Bg"); // hides the tiles it's dragged over
+        Margin = new Thickness(0, 0, 28, 0);
         unit.Foreground = (Brush)Application.Current.FindResource("Muted");
         warning.Foreground = (Brush)Application.Current.FindResource("Warn");
 
-        var meter = new Grid { Height = 4, Margin = new Thickness(0, 12, 0, 0), ColumnDefinitions = { filled, empty } };
+        meter = new Grid { Height = 4, Margin = new Thickness(0, 12, 0, 0), ColumnDefinitions = { filled, empty } };
         meter.Children.Add(new Border { Background = (Brush)Application.Current.FindResource("Line"), CornerRadius = new CornerRadius(2) });
         Grid.SetColumnSpan(meter.Children[0], 2);
         meter.Children.Add(new Border { Background = (Brush)Application.Current.FindResource("Accent"), CornerRadius = new CornerRadius(2) });
@@ -62,6 +64,7 @@ public sealed class StatTile : Border
     {
         value.Text = number;
         unit.Text = unitText;
+        meter.Visibility = fraction == null ? Visibility.Hidden : Visibility.Visible;
         var f = Math.Clamp(fraction ?? 0, 0, 1);
         filled.Width = new GridLength(f, GridUnitType.Star);
         empty.Width = new GridLength(1 - f, GridUnitType.Star);
