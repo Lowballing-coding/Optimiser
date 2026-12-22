@@ -25,11 +25,11 @@ public record RgbRound(Color? Colour, IReadOnlyDictionary<Lighting, string?> Res
 // seconds for as long as Optimiser runs, and the colour is saved so it comes back after a restart.
 public static class Rgb
 {
-    public const string ColourSetting = "RgbColour"; // "#RRGGBB" or "rainbow" while Optimiser is showing a colour
+    public const string ColourSetting = "RgbColour"; // "#RRGGBB", "rainbow" or "sweep" while Optimiser is showing a colour
     public static readonly Color Rainbow = Color.FromArgb(0, 0, 0, 0); // not a colour: picks the rainbow
-    public static readonly Lighting SteelSeriesGG = new SteelSeries(), RazerChroma = new Razer(), LogitechGHub = new Logitech(),
-                                    RedragonBoard = new Redragon();
-    static readonly Lighting[] Lightings = [SteelSeriesGG, RazerChroma, LogitechGHub, RedragonBoard];
+    public static readonly Color Sweep = Color.FromArgb(0, 0, 0, 1);   // nor this: the rainbow moving left to right
+    public static readonly Lighting SteelSeriesGG = new SteelSeries(), LogitechGHub = new Logitech(), RedragonBoard = new Redragon();
+    static readonly Lighting[] Lightings = [SteelSeriesGG, LogitechGHub, RedragonBoard];
 
     // Start menu name, the name to show when it isn't in the Start menu, how Optimiser sets its colour, and a tip.
     const string NoWayIn = "This app doesn't let other programs set its colours, so the button opens it to change them there.";
@@ -38,16 +38,10 @@ public static class Rgb
         ("^SteelSeries (GG|Engine)", "SteelSeries GG", SteelSeriesGG,
             "Lights MSI laptop keyboards and light bars and SteelSeries gear through GameSense. If nothing changes, check "
             + "Optimiser is switched on under Engine, Apps in GG."),
-        ("^Razer Synapse", "Razer Synapse", RazerChroma,
-            "Lights Razer gear, and anything linked to it with Chroma Connect, through Razer Chroma. If nothing changes: "
-            + "in Synapse 3, add the Chroma Connect module under Synapse, Modules, then under Connect, Apps turn on Chroma "
-            + "Apps and Optimiser. In Synapse 4, turn both on under Chroma Apps in the Razer Chroma app."),
         ("^(Logitech )?G ?HUB", "Logitech G HUB", LogitechGHub,
             "Lights Logitech G gear. If nothing changes, turn on \"Allow games & applications to control my lighting\" in "
             + "G HUB's settings."),
-        ("^Wootility", "Wootility", null,
-            "Optimiser can't set a Wooting keyboard directly, but turn on Chroma Connect in Wootility's settings and it "
-            + "follows the Razer Chroma colour."),
+        ("^Wootility", "Wootility", null, NoWayIn),
         ("Redragon|OemDrv", "Redragon K530 Pro", RedragonBoard,
             "Lights the keyboard itself, so its own app can stay closed. It has to be on its cable: the wireless dongle doesn't "
             + "carry colours. After Hand back it keeps the last colour until you plug it in again."),
@@ -71,10 +65,14 @@ public static class Rgb
         try
         {
             if (Settings.GetText(ColourSetting) is { } saved)
-                colour = saved == "rainbow" ? Rainbow : (Color)ColorConverter.ConvertFromString(saved);
+                colour = saved == "rainbow" ? Rainbow : saved == "sweep" ? Sweep : (Color)ColorConverter.ConvertFromString(saved);
         }
         catch { } // not a colour; start with each app's own lighting
-        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Resume) MsiLights.Forget(); };
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend) MsiLights.Pause();
+            if (e.Mode == Microsoft.Win32.PowerModes.Resume) MsiLights.Restart();
+        };
         new Thread(Loop) { IsBackground = true, Name = "RGB" }.Start();
     }
 
@@ -82,7 +80,7 @@ public static class Rgb
 
     public static void Set(Color? c)
     {
-        Settings.SetText(ColourSetting, c == Rainbow ? "rainbow" : c is { } x ? Hex(x) : null);
+        Settings.SetText(ColourSetting, c == Rainbow ? "rainbow" : c == Sweep ? "sweep" : c is { } x ? Hex(x) : null);
         lock (gate) colour = c;
         wake.Set();
     }
@@ -101,10 +99,13 @@ public static class Rgb
         };
     }
 
+    // The sweep's colour at a place from 0 (left) to 1 (right): one whole rainbow across, moving right every 3.3 seconds.
+    public static Color SweepAt(long ms, double x) => RainbowAt(ms * 3 + (long)((1 - x) * 10000));
+
     static void Loop()
     {
         var showing = new HashSet<Lighting>();
-        var retry = new Dictionary<Lighting, long>(); // during the rainbow, when to try an app that failed again
+        var retry = new Dictionary<Lighting, long>(); // during the rainbow or sweep, when to try an app that failed again
         while (true)
         {
             var c = Colour;
@@ -123,7 +124,12 @@ public static class Rgb
                     if (c is { } x)
                     {
                         showing.Add(lighting);
-                        if ((results[lighting] = lighting.Missing) == null) lighting.Show(x == Rainbow ? RainbowAt(Environment.TickCount64) : x);
+                        if ((results[lighting] = lighting.Missing) == null)
+                        {
+                            var now = Environment.TickCount64;
+                            if (x == Sweep) lighting.Sweep(now);
+                            else lighting.Show(x == Rainbow ? RainbowAt(now) : x);
+                        }
                     }
                     else if (showing.Remove(lighting)) lighting.Release();
                 }
@@ -135,14 +141,13 @@ public static class Rgb
                         HttpRequestException or TaskCanceledException => "It isn't running, or didn't answer.",
                         _ => e.Message,
                     };
-                    if (c == Rainbow) retry[lighting] = Environment.TickCount64 + 5000;
+                    if (c is { A: 0 }) retry[lighting] = Environment.TickCount64 + 5000;
                 }
             }
             var changed = c != Last.Colour || !results.SequenceEqual(Last.Results);
             Last = new(c, results);
             if (changed) Changed?.Invoke(); // not every round, so the page isn't redrawn for nothing
-            // Razer gives up after 15 seconds without a word; the rainbow moves on a little every tenth of a second.
-            wake.WaitOne(c == null ? Timeout.Infinite : c == Rainbow ? 100 : 5000);
+            wake.WaitOne(c == null ? Timeout.Infinite : c == Sweep ? 40 : c == Rainbow ? 100 : 5000);
         }
     }
 
@@ -204,6 +209,7 @@ public abstract class Lighting
 {
     public abstract string? Missing { get; } // why Optimiser can't reach the app, or null when it can
     public abstract void Show(Color c);
+    public virtual void Sweep(long ms) => Show(Rgb.RainbowAt(ms)); // apps that take one colour go round the rainbow instead
     public abstract void Release();
 }
 
@@ -220,21 +226,38 @@ public class SteelSeries : Lighting
 
     public override string? Missing => Props.Any(File.Exists) || MsiLights.Present ? null : "It isn't running.";
 
-    // Any of GG's programs counts, so whenever there's doubt GG is left to drive the lights.
-    public static bool Drives(string process) => process.StartsWith("SteelSeries", StringComparison.OrdinalIgnoreCase);
+    // Any of GG's programs counts, and so does MSI's Mystic Light, so whenever there's doubt the lights are left to them.
+    public static bool Drives(string process) =>
+        process.StartsWith("SteelSeries", StringComparison.OrdinalIgnoreCase) || process.StartsWith("LEDKeeper", StringComparison.OrdinalIgnoreCase);
 
+    static bool running;
+    static long lookedAt = -1000;
+
+    // Looks at most once a second, because the sweep asks many times a second.
     static bool Running()
     {
+        if (Environment.TickCount64 - lookedAt < 1000) return running;
         var all = Process.GetProcesses();
-        try { return all.Any(p => Drives(p.ProcessName)); }
+        try { running = all.Any(p => Drives(p.ProcessName)); }
         finally { foreach (var p in all) p.Dispose(); }
+        lookedAt = Environment.TickCount64;
+        return running;
+    }
+
+    bool Direct => url == null && MsiLights.On && !Running();
+
+    public override void Sweep(long ms)
+    {
+        if (Direct) MsiLights.Stream(x => Rgb.SweepAt(ms, x));
+        else base.Sweep(ms);
     }
 
     public override void Show(Color c)
     {
-        if (url == null && MsiLights.On && !Running())
+        if (Direct)
         {
-            MsiLights.Show(c);
+            if (Rgb.Colour == Rgb.Rainbow) MsiLights.Stream(_ => c);
+            else MsiLights.Show(c);
             return;
         }
         MsiLights.Forget();
@@ -242,6 +265,7 @@ public class SteelSeries : Lighting
         {
             if (url == null)
             {
+                if (!Running()) throw new InvalidOperationException("It isn't running."); // asking would hold the sweep up for seconds
                 var props = Props.Where(File.Exists).MaxBy(File.GetLastWriteTimeUtc) ?? throw new InvalidOperationException("It isn't running.");
                 var address = Address(File.ReadAllText(props)) ?? throw new InvalidOperationException("Its address isn't on this PC, so Optimiser didn't use it.");
                 Rgb.Send(HttpMethod.Post, address + "game_metadata", new Dictionary<string, object>
@@ -265,6 +289,7 @@ public class SteelSeries : Lighting
 
     public override void Release()
     {
+        MsiLights.Forget();
         if (url != null) Rgb.Send(HttpMethod.Post, url + "stop_game", new { game = Game });
         url = null;
     }
@@ -291,97 +316,6 @@ public class SteelSeries : Lighting
             using var json = JsonDocument.Parse(coreProps);
             var url = $"http://{json.RootElement.GetProperty("address").GetString()}/";
             return Rgb.IsLocal(url) ? url : null;
-        }
-        catch { return null; }
-    }
-}
-
-// Razer Chroma's web API, which comes with Synapse. A session lapses 15 seconds after its last heartbeat.
-public class Razer : Lighting
-{
-    static readonly string[] Devices = ["keyboard", "mouse", "headset", "mousepad", "keypad", "chromalink"];
-    static readonly string[] Folders = [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                                        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)];
-    string? session;
-
-    public override string? Missing =>
-        Folders.Any(f => Directory.Exists(Path.Combine(f, "Razer Chroma SDK"))) ? null : "Razer Chroma isn't installed with Synapse.";
-
-    public override void Show(Color c)
-    {
-        List<long> results;
-        try
-        {
-            if (session == null)
-            {
-                var reply = Rgb.Send(HttpMethod.Post, "http://localhost:54235/razer/chromasdk", new
-                {
-                    title = "Optimiser",
-                    description = "One colour on all your RGB",
-                    author = new { name = "Optimiser", contact = "https://github.com/Lowballing-coding/Optimiser" },
-                    device_supported = Devices,
-                    category = "application",
-                });
-                if (Result(reply) is var refused and not 0) throw new InvalidOperationException(Why(refused));
-                session = Session(reply) ?? throw new InvalidOperationException("Razer Chroma gave an address that isn't on this PC.");
-                Thread.Sleep(1500); // a new session ignores effects for a moment
-            }
-            // Every round, not once: Chroma can drop an effect, or hand the lighting to another app for a moment.
-            var effect = new { effect = "CHROMA_STATIC", param = new { color = Bgr(c) } };
-            results = Devices.Select(device =>
-            {
-                try { return Result(Rgb.Send(HttpMethod.Put, $"{session}/{device}", effect)); }
-                catch (HttpRequestException e) when (e.StatusCode != null) { return NotConnected; }
-            }).ToList();
-            Rgb.Send(HttpMethod.Put, session + "/heartbeat");
-        }
-        catch
-        {
-            try { Release(); } // don't leave a stray session holding Chroma
-            catch { session = null; }
-            throw;
-        }
-        // A device type that isn't plugged in is turned down as a matter of course; a refusal like Chroma Apps being off
-        // hits every one. The session stays, so the colour goes through the round after it's switched on.
-        if (!results.Contains(0)) throw new InvalidOperationException(Why(results.FirstOrDefault(r => r is not (NotConnected or NotAvailable))));
-    }
-
-    public override void Release()
-    {
-        if (session != null) Rgb.Send(HttpMethod.Delete, session);
-        session = null;
-    }
-
-    public static int Bgr(Color c) => c.B << 16 | c.G << 8 | c.R;
-
-    const long NotConnected = 1167, NotAvailable = 4319, Disabled = 4309; // Chroma's RZRESULT codes
-
-    // Chroma answers 200 with {"result": N}, 0 when it's done; replies without one (a new session) count as done.
-    public static long Result(string reply)
-    {
-        try
-        {
-            using var json = JsonDocument.Parse(reply);
-            return json.RootElement.TryGetProperty("result", out var r) ? r.GetInt64() : 0;
-        }
-        catch { return 0; }
-    }
-
-    static string Why(long result) => result switch
-    {
-        0 => "Razer Chroma answered, but no Razer device took the colour.",
-        Disabled => "Razer Chroma turned it down: Chroma Apps is off.",
-        _ => $"Razer Chroma turned it down (error {result}).",
-    };
-
-    // The session's own address from Chroma's reply, only if it's on this PC.
-    public static string? Session(string reply)
-    {
-        try
-        {
-            using var json = JsonDocument.Parse(reply);
-            var uri = json.RootElement.GetProperty("uri").GetString()!.TrimEnd('/');
-            return Rgb.IsLocal(uri) ? uri : null;
         }
         catch { return null; }
     }
@@ -463,12 +397,14 @@ public class Redragon : Lighting
     public static readonly HidPart Board = new("vid_258a&pid_0049&mi_01", 0x0114, 0xFF00, 0, 382);
     SafeFileHandle? board;
 
-    public override string? Missing => Hid.Paths(Board).Count > 0 ? null : "The keyboard isn't plugged in with its cable.";
+    public override string? Missing => board != null || Hid.Paths(Board).Count > 0 ? null : "The keyboard isn't plugged in with its cable.";
 
-    public override void Show(Color c)
+    public override void Show(Color c) => Send(Frame(_ => c));
+    public override void Sweep(long ms) => Send(Frame(x => Rgb.SweepAt(ms, x)));
+
+    void Send(byte[] frame)
     {
         board ??= Hid.Open(Board) ?? throw new InvalidOperationException("This isn't a keyboard version Optimiser knows, so nothing was sent to it.");
-        var frame = Frame(c);
         if (Hid.HidD_SetFeature(board, frame, frame.Length)) return;
         Release(); // find it again next time, in case it was unplugged
         throw new InvalidOperationException("The keyboard didn't take the colour.");
@@ -480,28 +416,35 @@ public class Redragon : Lighting
         board = null;
     }
 
-    // The message's ID and header, then red, green and blue for each of its 126 lights.
-    public static byte[] Frame(Color c)
+    // The message's ID and header, then red, green and blue for each of its 126 lights. They go down each column of six in
+    // turn, and the keys fill the first 15 columns; at gives the colour from the left (0) to the right (1).
+    public static byte[] Frame(Func<double, Color> at)
     {
         var frame = new byte[Board.FeatureSize];
         new byte[] { 0x08, 0x0A, 0x7A, 0x01 }.CopyTo(frame, 0);
-        for (var i = 4; i < frame.Length; i += 3) (frame[i], frame[i + 1], frame[i + 2]) = (c.R, c.G, c.B);
+        for (var light = 0; light < 126; light++)
+        {
+            var c = at(Math.Min(1, light / 6 / 14.0));
+            (frame[4 + light * 3], frame[5 + light * 3], frame[6 + light * 3]) = (c.R, c.G, c.B);
+        }
         return frame;
     }
 }
 
 // The MSI GE66's own keyboard and light bar, lit without SteelSeries GG. Off until switched on, and only while GG is
-// closed, so two programs never drive them at once. A malformed effect message (0x0B) has killed keyboard backlights for
-// good (github.com/Askannz/msi-perkeyrgb/issues/24), so Optimiser only ever sends steady colours: Safe checks every byte
-// of every message just before it goes, they go once per colour and seconds apart, none asks the lights to save anything
-// (0x09), and one refusal stops it. Layout: the protocol notes in github.com/StevenHrovat/msi-laptop-ec-protocols,
-// github.com/swald54000/klc-light and github.com/Negraldi/ge66-lighting, which agree on every message used here.
+// closed (looked at every second), so two programs don't drive them at once. A malformed effect message (0x0B) has killed keyboard backlights for
+// good (github.com/Askannz/msi-perkeyrgb/issues/24), so Optimiser never sends an effect: a steady colour is a table, and
+// movement is a stream of plain colours, the way GG's own music lighting works. Safe checks every byte of every message
+// just before it goes, none asks the lights to save anything (0x09), tables go seconds apart, and one refusal stops it.
+// Layout: the protocol notes in github.com/StevenHrovat/msi-laptop-ec-protocols, github.com/swald54000/klc-light and
+// github.com/Negraldi/ge66-lighting.
 public static class MsiLights
 {
     public const string Setting = "LaptopLightsDirect";
     public static readonly HidPart Keyboard = new("vid_1038&pid_113a&mi_00", 0x0105, 0xFFC0, 65, 525);
     public static readonly HidPart Bar = new("vid_1038&pid_113c&mi_00", 0x0100, 0xFFC0, 65, 525);
-    const int Gap = 3000; // the keyboard's controller can hang when messages keep coming
+    const int Gap = 3000; // the keyboard's controller can hang when tables keep coming
+    const byte Steady = 1, Streamed = 2; // how a table lights its keys: its own colours, or the ones streamed after it
 
     // The keys by USB key number, in the four groups GG sends for a GE66, and the bar's 35 zones.
     static readonly byte[][] Keys =
@@ -511,10 +454,24 @@ public static class MsiLights
     ];
     static readonly byte[][] Zones = [[.. Span(0, 34)]];
 
+    // The keys as they sit, row by row and evenly spaced (0 is a gap), to know how far along each one is.
+    static readonly byte[][] Rows =
+    [
+        [41, .. Span(58, 73), 76, 102],
+        [53, .. Span(30, 39), 45, 46, 42, 74],
+        [43, 20, 26, 8, 21, 23, 28, 24, 12, 18, 19, 47, 48, 49, 75],
+        [57, 4, 22, 7, 9, 10, 11, 13, 14, 15, 51, 52, 50, 40, 78],
+        [225, 100, 29, 27, 6, 25, 5, 17, 16, 54, 55, 56, 229, 82, 77],
+        [224, 227, 226, 0, 44, 0, 0, 230, 240, 228, 80, 81, 79],
+    ];
+    static readonly (byte Id, double X)[] KeyPlaces = [.. Keys.SelectMany(k => k).Select(k => (k, Place(k)))];
+    static readonly (byte Id, double X)[] ZonePlaces = [.. Zones[0].Select(z => (z, z / 34.0))];
+
     static readonly object gate = new();
-    static Color? shown;    // what the lights were last sent
+    static Color? shown;    // the steady colour the lights were last sent
+    static SafeFileHandle? keyboard, bar; // open while colours are streaming
     static long sentAt = -Gap;
-    static string? stopped; // why it gave up, until it's switched off and on again
+    static string? stopped; // why it gave up, until it's switched off and on again or the laptop wakes
 
     public static bool On => Settings.Get(Setting, false);
     public static bool Present => Hid.Paths(Keyboard).Count > 0;
@@ -522,61 +479,106 @@ public static class MsiLights
     public static void Switch(bool on)
     {
         Settings.Set(Setting, on);
-        lock (gate) stopped = null;
-        Forget();
+        Restart();
         Rgb.Refresh();
     }
 
-    // GG or a sleep may have changed the lights, so send the colour again next time, once they've had a moment.
+    public static void Restart()
+    {
+        lock (gate) stopped = null;
+        Forget();
+    }
+
+    // Nothing is sent while the laptop goes to sleep.
+    public static void Pause()
+    {
+        lock (gate) stopped = "The laptop is asleep.";
+        Forget();
+    }
+
+    // GG or a sleep may have changed the lights, so start over next time, once they've had a moment.
     public static void Forget()
     {
-        lock (gate) (shown, sentAt) = (null, Environment.TickCount64);
+        lock (gate)
+        {
+            (shown, sentAt) = (null, Environment.TickCount64);
+            Close();
+        }
     }
 
     public static void Show(Color c)
     {
         lock (gate)
         {
-            if (stopped != null) throw new InvalidOperationException(stopped);
-            if (Rgb.Colour == Rgb.Rainbow) throw new InvalidOperationException("The laptop's lights only do the rainbow through GG. Pick one colour, or open GG.");
-            if (c == shown) return;
-            if (Environment.TickCount64 - sentAt < Gap) throw new InvalidOperationException("The laptop's lights change a few seconds apart, so this colour is on its way.");
-            using var keyboard = Hid.Open(Keyboard);
-            using var bar = Hid.Open(Bar);
-            if (keyboard == null) throw new InvalidOperationException("These aren't laptop lights Optimiser knows, so nothing was sent to them.");
-            sentAt = Environment.TickCount64;
-            if (!Send(keyboard, Messages(c, true)) || (bar != null && !Send(bar, Messages(c, false))))
-                throw new InvalidOperationException(stopped = "The laptop's lights turned a message down, so Optimiser has stopped sending. Switch this off and on to try again.");
+            if (stopped == null && c == shown) return;
+            Start(Steady, c);
+            Close();
             shown = c;
         }
     }
 
+    // One frame of moving colours; at gives the colour from the left (0) to the right (1).
+    public static void Stream(Func<double, Color> at)
+    {
+        lock (gate)
+        {
+            if (stopped != null || keyboard == null) Start(Streamed, Color.FromRgb(0, 0, 0));
+            shown = null;
+            if (!Send(keyboard!, Frames(at, true), 10) || (bar != null && !Send(bar, Frames(at, false), 0))) Stop();
+        }
+    }
+
+    // Opens the lights and sends their tables.
+    static void Start(byte mode, Color c)
+    {
+        if (stopped != null) throw new InvalidOperationException(stopped);
+        if (Environment.TickCount64 - sentAt < Gap) throw new InvalidOperationException("The laptop's lights change a few seconds apart, so this is on its way.");
+        Close();
+        keyboard = Hid.Open(Keyboard) ?? throw new InvalidOperationException("These aren't laptop lights Optimiser knows, so nothing was sent to them.");
+        bar = Hid.Open(Bar);
+        sentAt = Environment.TickCount64;
+        if (!Send(keyboard, Tables(mode, c, true), 15) || (bar != null && !Send(bar, Tables(mode, c, false), 15))) Stop();
+    }
+
+    static void Stop()
+    {
+        Close();
+        throw new InvalidOperationException(stopped = "The laptop's lights turned a message down, so Optimiser has stopped sending. Switch it off and on to try again.");
+    }
+
+    static void Close()
+    {
+        keyboard?.Dispose();
+        bar?.Dispose();
+        keyboard = bar = null;
+    }
+
     // Checks the whole set before sending any of it.
-    static bool Send(SafeFileHandle h, List<byte[]> messages)
+    static bool Send(SafeFileHandle h, List<byte[]> messages, int pause)
     {
         if (!messages.All(Safe)) return false;
         foreach (var m in messages)
         {
             if (!(m.Length == Keyboard.FeatureSize ? Hid.HidD_SetFeature(h, m, m.Length) : Hid.HidD_SetOutputReport(h, m, m.Length))) return false;
-            Thread.Sleep(15);
+            Thread.Sleep(pause);
         }
         return true;
     }
 
-    // Tables that give each key or zone a steady colour, then the message that shows them.
-    public static List<byte[]> Messages(Color c, bool keyboard)
+    // Tables that say how each key or zone is lit, then the message that shows them.
+    public static List<byte[]> Tables(byte mode, Color c, bool keys)
     {
         var messages = new List<byte[]>();
-        foreach (var group in keyboard ? Keys : Zones)
+        foreach (var group in keys ? Keys : Zones)
         {
             var m = new byte[Keyboard.FeatureSize];
             (m[1], m[3]) = (0x0E, (byte)group.Length);
             for (var i = 0; i < group.Length; i++)
             {
                 var at = 5 + i * 12;
-                (m[at], m[at + 1], m[at + 2], m[at + 9], m[at + 11]) = (c.R, c.G, c.B, 1, group[i]);
+                (m[at], m[at + 1], m[at + 2], m[at + 9], m[at + 11]) = (c.R, c.G, c.B, mode, group[i]);
             }
-            if (keyboard) (m[^2], m[^1]) = (0x08, 0x39); // the ending known to work on this keyboard
+            if (keys) (m[^2], m[^1]) = (0x08, 0x39); // the ending known to work on this keyboard
             messages.Add(m);
         }
         var show = new byte[Keyboard.OutputSize];
@@ -585,17 +587,36 @@ public static class MsiLights
         return messages;
     }
 
-    // Whether a message is one of the two kinds above and nothing else. Written apart from Messages on purpose, so a
-    // mistake there is caught here instead of reaching the lights.
+    // One moment of the moving colours: up to 48 keys or zones a message, the rest filled with 0xFF, which means none.
+    public static List<byte[]> Frames(Func<double, Color> at, bool keys) => (keys ? KeyPlaces : ZonePlaces).Chunk(48).Select(part =>
+    {
+        var m = new byte[Keyboard.FeatureSize];
+        Array.Fill(m, (byte)0xFF, 5, m.Length - 5);
+        (m[1], m[3]) = (0x0C, (byte)part.Length);
+        for (var i = 0; i < part.Length; i++)
+        {
+            var c = at(part[i].X);
+            (m[5 + i * 4], m[6 + i * 4], m[7 + i * 4], m[8 + i * 4]) = (part[i].Id, c.R, c.G, c.B);
+        }
+        return m;
+    }).ToList();
+
+    // Whether a message is one of the kinds above and nothing else. Written apart from them on purpose, so a mistake
+    // there is caught here instead of reaching the lights.
     public static bool Safe(byte[] m)
     {
         if (m.Length == 65) return m[1] == 0x0D && m[3] == 2 && m.Count(b => b != 0) == 2;
-        if (m.Length != 525 || m[0] != 0 || m[1] != 0x0E || m[2] != 0 || m[3] is < 1 or > 42 || m[4] != 0) return false;
+        if (m.Length != 525 || m[0] != 0 || m[2] != 0 || m[4] != 0) return false;
+        if (m[1] == 0x0C) // plain colours for some keys, then nothing but filler
+            return m[3] is >= 1 and <= 48 && Enumerable.Range(0, m[3]).All(i => m[5 + i * 4] <= 240) && m[(5 + m[3] * 4)..].All(b => b == 0xFF);
+        if (m[1] != 0x0E || m[3] is < 1 or > 42) return false;
         var end = 5 + m[3] * 12;
-        for (var at = 5; at < end; at += 12)
-            if (m[at + 9] != 1 || m[(at + 3)..(at + 9)].Any(b => b != 0) || m[at + 10] != 0) return false; // steady, no effect
+        for (var at = 5; at < end; at += 12) // steady or streamed, never an effect
+            if (m[at + 9] is not (1 or 2) || m[(at + 3)..(at + 9)].Any(b => b != 0) || m[at + 10] != 0) return false;
         return m[end..^2].All(b => b == 0) && (m[^2], m[^1]) is (0, 0) or (0x08, 0x39);
     }
+
+    static double Place(byte key) => Rows.Where(r => r.Contains(key)).Select(r => Array.IndexOf(r, key) / (r.Length - 1.0)).DefaultIfEmpty(0.5).First();
 
     static IEnumerable<byte> Span(int first, int last) => Enumerable.Range(first, last - first + 1).Select(i => (byte)i);
 }

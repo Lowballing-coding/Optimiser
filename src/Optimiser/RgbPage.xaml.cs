@@ -30,10 +30,13 @@ public partial class RgbPage : UserControl
         ("green", Color.FromRgb(0x00, 0xE0, 0x5A)),
         ("white", Colors.White),
         ("rainbow", Rgb.Rainbow),
+        ("rainbow sweep", Rgb.Sweep),
         ("off", Colors.Black),
     ];
     static readonly Brush RainbowBrush = Frozen(new LinearGradientBrush(
         new GradientStopCollection(Enumerable.Range(0, 7).Select(i => new GradientStop(Rgb.RainbowAt(i * 10000 / 6), i / 6.0))), 45));
+    static readonly Brush SweepBrush = Frozen(new LinearGradientBrush(
+        new GradientStopCollection(Enumerable.Range(0, 7).Select(i => new GradientStop(Rgb.SweepAt(0, i / 6.0), i / 6.0))), 0));
     readonly Button custom;
     List<RgbApp>? apps; // null until the page is first opened
     bool looking, sample;
@@ -42,7 +45,7 @@ public partial class RgbPage : UserControl
     {
         InitializeComponent();
         foreach (var (name, c) in Presets)
-            Swatches.Children.Add(Swatch(name == "off" ? "Lights off" : char.ToUpper(name[0]) + name[1..], c, name == "off" ? "" : ""));
+            Swatches.Children.Add(Swatch(name == "off" ? "Lights off" : char.ToUpper(name[0]) + name[1..], c, name == "off" ? "" : name == "rainbow sweep" ? "\uE72A" : ""));
         Swatches.Children.Add(custom = Swatch("Pick any colour", null, ""));
         Rgb.Changed += () => Dispatcher.InvokeAsync(() => { if (!sample) Show(Rgb.Colour, Rgb.Last); });
         IsVisibleChanged += (_, _) => { if (IsVisible) Look(); };
@@ -54,7 +57,7 @@ public partial class RgbPage : UserControl
         var button = new Button
         {
             Style = (Style)FindResource("Swatch"), Tag = c, ToolTip = name, Content = glyph,
-            Background = c == Rgb.Rainbow ? RainbowBrush : c is { } x ? new SolidColorBrush(x) : Paint("Surface"),
+            Background = c == Rgb.Rainbow ? RainbowBrush : c == Rgb.Sweep ? SweepBrush : c is { } x ? new SolidColorBrush(x) : Paint("Surface"),
             Foreground = c == Colors.Black ? Paint("Muted") : Paint("Text"),
         };
         AutomationProperties.SetName(button, name);
@@ -84,9 +87,9 @@ public partial class RgbPage : UserControl
         custom.Background = want is { } mine && preset == null ? new SolidColorBrush(mine) : Paint("Surface");
         custom.Content = preset == null && want != null ? "" : "";
         HandBack.IsEnabled = want != null;
-        SummaryDot.Fill = want == Rgb.Rainbow ? RainbowBrush : want is { } dot ? new SolidColorBrush(dot) : Brushes.Transparent;
+        SummaryDot.Fill = want == Rgb.Rainbow ? RainbowBrush : want == Rgb.Sweep ? SweepBrush : want is { } dot ? new SolidColorBrush(dot) : Brushes.Transparent;
 
-        var name = preset == "rainbow" ? "the rainbow" : preset ?? (want is { } w ? Rgb.Hex(w) : "");
+        var name = want is { A: 0 } ? $"the {preset}" : preset ?? (want is { } w ? Rgb.Hex(w) : "");
         var synced = (apps ?? []).Where(a => a.Lighting != null && last.Results.TryGetValue(a.Lighting, out var why) && why == null)
             .Select(a => a.Name).ToList();
         Summary.Text = want == null ? "Each app is showing its own lighting."
@@ -96,7 +99,7 @@ public partial class RgbPage : UserControl
                      : $"Showing {name} on {Join(synced)}.";
 
         if (apps == null) return;
-        Note.Text = "No RGB apps found. Optimiser looks for SteelSeries GG, Razer Synapse, Logitech G HUB, Wootility, "
+        Note.Text = "No RGB apps found. Optimiser looks for SteelSeries GG, Logitech G HUB, Wootility, "
                   + "Corsair iCUE, Armoury Crate, OpenRGB, SignalRGB and others in the Start menu.";
         Note.Visibility = apps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         AppList.ItemsSource = apps.Select(a => Row(a, want, last)).ToList();
@@ -169,13 +172,13 @@ public partial class RgbPage : UserControl
     public void ShowSample()
     {
         sample = true;
-        apps = Rgb.Match([("SteelSeries GG", "a"), ("Razer Synapse", "b"), ("Logitech G HUB", "c"), ("Wootility", "d"),
+        apps = Rgb.Match([("SteelSeries GG", "a"), ("Logitech G HUB", "c"), ("Wootility", "d"),
                           ("Redragon K530RGB Pro", "e")], []);
         DirectPanel.Visibility = Visibility.Visible;
         var orange = Presets[0].Colour;
         Show(orange, new(orange, new Dictionary<Lighting, string?>
         {
-            [Rgb.SteelSeriesGG] = null, [Rgb.RazerChroma] = null, [Rgb.LogitechGHub] = "It isn't running, or didn't answer.",
+            [Rgb.SteelSeriesGG] = null, [Rgb.LogitechGHub] = "It isn't running, or didn't answer.",
             [Rgb.RedragonBoard] = null,
         }));
     }

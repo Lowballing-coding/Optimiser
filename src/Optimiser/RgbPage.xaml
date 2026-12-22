@@ -63,7 +63,7 @@
           <StackPanel>
             <TextBlock Text="Light the laptop without SteelSeries GG" FontWeight="SemiBold" FontSize="15" />
             <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
-                       Text="When GG is closed, Optimiser lights the laptop's keyboard and light bar itself. It only sends steady colours, checks every message first and stops if one is refused. While GG is open, GG does it as before. After Hand back they keep the last colour until GG opens. Closing GG also closes its Sonar audio." />
+                       Text="When GG is closed, Optimiser lights the laptop's keyboard and light bar itself. It never sends the effect messages that can damage them, checks every message first and stops if one is refused. While GG is open, GG does it as before, and the rainbow sweep only changes colour in step. After Hand back they keep the last colour until GG opens. Closing GG also closes its Sonar audio." />
           </StackPanel>
         </DockPanel>
       </Border>
