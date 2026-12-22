@@ -118,7 +118,9 @@
                 <TextBlock x:Name="PlanNote" Style="{StaticResource MutedText}" FontSize="13" />
               </StackPanel>
             </DockPanel>
-            <StackPanel x:Name="PlanList" Margin="0,20,0,4" />
+            <TextBlock Text="I want to get better at" Style="{StaticResource MutedText}" FontSize="13" Margin="0,16,0,8" />
+            <WrapPanel x:Name="GoalList" />
+            <StackPanel x:Name="PlanList" Margin="0,18,0,4" />
             <WrapPanel>
               <Button x:Name="SessionButton" Style="{StaticResource AccentButton}" Content="Start session" MinWidth="120" Click="OnSession"
                       ToolTip="Loads each drill in the game and moves on by itself when its time is up" />

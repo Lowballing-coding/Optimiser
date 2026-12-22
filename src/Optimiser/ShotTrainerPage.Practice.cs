@@ -19,6 +19,7 @@ public partial class ShotTrainerPage
     CancellationTokenSource? starting;
 
     int Minutes => int.TryParse(Settings.GetText(MinutesSetting), out var m) ? m : 30;
+    static string[] Goals => Settings.GetList(Drills.GoalsSetting) is { Length: > 0 } picked ? picked : Drills.FirstGoals;
     int TkoLevel => int.TryParse(Settings.GetText(TkoSetting), out var d) ? Math.Clamp(d, 0, 3) : 1;
 
     void SetUpPractice()
@@ -26,6 +27,17 @@ public partial class ShotTrainerPage
         practice.Tick += (_, _) => OnPracticeTick();
         foreach (var minutes in new[] { 15, 30, 45, 60 })
             MinutesPicker.Children.Add(Pick("Minutes", $"{minutes} min", minutes, () => { Settings.SetText(MinutesSetting, $"{minutes}"); ShowPractice(); }));
+        foreach (var skill in Drills.Skills.Where(s => Drills.Packs.Any(p => p.Skill == s)))
+        {
+            var chip = new System.Windows.Controls.Primitives.ToggleButton { Style = (Style)FindResource("Chip"), Content = skill, Tag = skill };
+            chip.Click += (_, _) =>
+            {
+                if (sample) return;
+                Settings.SetList(Drills.GoalsSetting, [.. GoalList.Children.Cast<System.Windows.Controls.Primitives.ToggleButton>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag)]);
+                ShowPractice();
+            };
+            GoalList.Children.Add(chip);
+        }
         for (var i = 0; i < Bakkes.TkoLevels.Length; i++)
         {
             var level = i;
@@ -53,11 +65,11 @@ public partial class ShotTrainerPage
     {
         foreach (RadioButton pick in MinutesPicker.Children) pick.IsChecked = (int)pick.Tag == Minutes;
         foreach (RadioButton pick in TkoPicker.Children) pick.IsChecked = (int)pick.Tag == TkoLevel;
-        MinutesPicker.IsEnabled = step < 0;
-        if (step < 0) plan = Drills.Plan(Minutes, level, tko ? Bakkes.Tko(TkoLevel) : null, weak, week);
-        PlanNote.Text = weak == null
-            ? $"Made for {Training.Levels[Math.Clamp(level, 1, 4)]}, from what you've practised least this week."
-            : $"Made for {Training.Levels[Math.Clamp(level, 1, 4)]}: {weak.ToLowerInvariant()} is what you miss most against the bot, then what you've practised least this week.";
+        foreach (System.Windows.Controls.Primitives.ToggleButton chip in GoalList.Children) chip.IsChecked = Goals.Contains((string)chip.Tag);
+        MinutesPicker.IsEnabled = GoalList.IsEnabled = step < 0;
+        if (step < 0) plan = Drills.Plan(Minutes, level, tko ? Bakkes.Tko(TkoLevel) : null, Goals, weak, week, DateTime.Today);
+        PlanNote.Text = $"Made for {Training.Levels[Math.Clamp(level, 1, 4)]} from your goals below, starting with "
+            + (weak != null && Goals.Contains(weak) ? $"{weak.ToLowerInvariant()}, which you miss most against the bot." : "the ones you've practised least this week.");
         WeekText.Text = week.Count == 0 ? "Nothing practised here in the last 7 days."
             : $"Last 7 days: {week.Values.Sum()} min.   " + string.Join("   ·   ", week.OrderByDescending(w => w.Value).Select(w => $"{w.Key} {w.Value}"));
         ShowPlan();
@@ -262,11 +274,11 @@ public partial class ShotTrainerPage
     {
         sample = true;
         PracticeTabButton.IsChecked = true;
-        plan = Drills.Plan(30, 2, Bakkes.Tko(1), "Walls and rebounds", new Dictionary<string, int> { ["Shooting"] = 20 });
+        plan = Drills.Plan(30, 2, Bakkes.Tko(1), Drills.FirstGoals, "Pop-ups", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
         step = 1;
         ShowPractice(true, true, [new(DateTime.Today, "Medium", 47.8, 7), new(DateTime.Today, "Medium", 61, 11)],
             [.. new[] { "LethIceRings", "LethNeonHeightsRings", "DaciaSpringElectricChallenge" }.Select(m => new Drill(Bakkes.MapName(m), "Custom maps", 0, ""))],
-            "Walls and rebounds", new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 2);
+            "Pop-ups", new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 2);
         Say($"{plan[1].Drill.Name}: 7 min left, then {plan[2].Drill.Name}.", "Good");
     }
 }

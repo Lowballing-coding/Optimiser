@@ -738,14 +738,17 @@ Check(Drills.Packs.All(p => p.Code != null && Drills.Code(p.Code) == p.Code && D
 Check(Drills.Code(" a503264c a7eb-d282 ") == "A503-264C-A7EB-D282" && Drills.Code("A503-264C-A7EB") == null && Drills.Code("A503-264C-A7EB-D28;") == null,
       "a typed pack code is tidied, and anything else is refused");
 var warm = Bakkes.Tko(1);
-var session = Drills.Plan(30, 2, warm, "Defence", new Dictionary<string, int> { ["Shooting"] = 20 });
-Check(session.Count == 3 && session.Sum(p => p.Minutes) == 30 && session[0].Drill == warm && session[1].Drill is { Skill: "Defence", Level: 2 }
-      && session[2].Drill.Skill == "Aerials", "a session: warm up, the weakest skill at your level, then the skill practised least this week");
-Check(Drills.Plan(15, 4, null, null, new Dictionary<string, int>()) is [{ Minutes: 8, Drill.Skill: "Shooting" }, { Minutes: 7 }], "a short session without TKO's plugin still adds up");
+string[] goals = ["Shooting", "Aerials", "Defence"];
+var session = Drills.Plan(45, 2, warm, goals, "Defence", new Dictionary<string, int> { ["Shooting"] = 20 }, new DateTime(2026, 12, 22));
+Check(session.Count == 6 && session.Sum(p => p.Minutes) == 45 && session[0].Drill == warm && session[1].Drill is { Skill: "Defence", Level: 2 }
+      && session[2].Drill.Skill == "Aerials" && session[3].Drill.Skill == "Shooting" && !goals.Contains(session[4].Drill.Skill),
+      "a session: warm up, the goal missed most, the goals practised least this week, then other skills");
+Check(Drills.Plan(15, 4, null, goals, "Kickoffs", new Dictionary<string, int>(), DateTime.Today) is [{ Minutes: 8, Drill.Skill: "Shooting" }, { Minutes: 7 }],
+      "a short session without TKO's plugin still adds up, and a weak skill that isn't a goal waits");
 var practised = Drills.Logged(["2026-01-01|Aerials|10", "2026-12-15|Aerials|10", "2026-12-20|Aerials|5"], new DateTime(2026, 12, 22), "Aerials", 7);
 Check(practised.Length == 3 && Drills.Week(practised, new DateTime(2026, 12, 22))["Aerials"] == 12 && Drills.Logged(practised, DateTime.Today, "Aerials", 0) == practised,
       "practice adds up over the last 7 days, and old days are dropped");
-Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting",
+Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting" && Drills.SkillOf("8. Pop and air dribble") == "Pop-ups",
       "bot shots map to a skill");
 
 Bakkes.Folder = Path.Combine(temp, "bakkesmod");

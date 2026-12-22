@@ -12,12 +12,18 @@ public record PracticeStep(Drill Drill, int Minutes);
 public static class Drills
 {
     public static readonly string[] Skills =
-        ["Car control", "Shooting", "Aerials", "Defence", "Walls and rebounds", "Dribbling", "Recoveries", "Kickoffs", "Passing"];
+        ["Car control", "Pop-ups", "Shooting", "Aerials", "Defence", "Walls and rebounds", "Dribbling", "Recoveries", "Kickoffs", "Passing"];
 
     // Codes and levels (as Training.Levels) from skillfloorgg.com/guides/training-pack-codes, which checks each one against
     // PreJump's pack listings (read 2026-12-22). The names and codes are the creators' own.
     public static readonly Drill[] Packs =
     [
+        // These five are from prejump.com's air dribble packs and pacifist.ac's bounce air dribble guide.
+        Pack("Ground Air Dribble", "Hoodyhooo", "E069-0F7D-93AE-FB08", "Pop-ups", 3, "Pop it up off the ground and follow it into the air."),
+        Pack("Air Dribble Setup Practice", "Wayprotein", "5579-0FFD-44BC-080A", "Pop-ups", 4, "Only the first touch: set the ball up to follow it."),
+        Pack("Blue Belt II: Bounce Air Dribble", "Pacifist", "0845-9E5B-0B3E-A192", "Pop-ups", 4, "Wait for the bounce, lift it softly, then stay with it."),
+        Pack("4 Lvls of Midfield Air Dribble", "Oolie30", "37AD-DFCA-2DB0-BBF3", "Pop-ups", 4, "Pop-ups that start in midfield, in four steps."),
+        Pack("1 Bounce Air Dribble", "Lazord", "5D07-D0AA-964D-41D9", "Pop-ups", 4, "One bounce, then up with it. A hard one."),
         Pack("Power Shot Basic", "Yuhi", "4D6A-C083-1FE7-08B7", "Shooting", 1, "Power shots off a bouncing ball."),
         Pack("Ground Shots", "Poquito", "6EB1-79B2-33B8-681C", "Shooting", 2, "Fifty power shots along the ground."),
         Pack("Striker Consistency", "Wayprotein", "4912-A5C9-9A56-555D", "Shooting", 2, "Call your target, then hit it every time."),
@@ -62,7 +68,7 @@ public static class Drills
     public static string SkillOf(string shot)
     {
         bool Has(params string[] words) => words.Any(w => shot.Contains(w, StringComparison.OrdinalIgnoreCase));
-        return Has("save") ? "Defence" : Has("kickoff") ? "Kickoffs" : Has("recovery") ? "Recoveries"
+        return Has("save", "defen", "shadow") ? "Defence" : Has("pop") ? "Pop-ups" : Has("kickoff") ? "Kickoffs" : Has("recovery") ? "Recoveries"
             : Has("backboard", "side wall") ? "Walls and rebounds" : Has("aerial", "reset") ? "Aerials"
             : Has("dribble") ? "Dribbling" : Has("cross") ? "Passing" : "Shooting";
     }
@@ -71,18 +77,26 @@ public static class Drills
     public static string? WeakSkill(List<ShotStat> stats) =>
         stats.FirstOrDefault(s => s.Weakest) is { } weakest ? SkillOf(weakest.Shot) : null;
 
-    // The pack nearest to the level for a skill, the easier one when two are as near.
-    static Drill? Best(string skill, int level) =>
-        Packs.Where(p => p.Skill == skill).OrderBy(p => Math.Abs(p.Level - level)).ThenBy(p => p.Level).FirstOrDefault();
-
-    // A session: car control to warm up, the weakest skill, then the skills practised least this week. One step per
-    // 10 minutes or so, and the minutes always add up.
-    public static List<PracticeStep> Plan(int minutes, int level, Drill? warmUp, string? weak, IReadOnlyDictionary<string, int> week)
+    // The pack for a skill: the ones nearest to the level take turns by the day.
+    static Drill Best(string skill, int level, DateTime day)
     {
-        var skills = Skills.Where(s => s != weak && Best(s, level) != null).OrderBy(s => week.GetValueOrDefault(s)); // stable: ties stay in order
-        List<Drill> drills = [.. new[] { warmUp, weak == null ? null : Best(weak, level) }.OfType<Drill>()];
-        var count = Math.Max(2, (int)Math.Round(minutes / 10.0));
-        drills.AddRange(skills.Take(count - drills.Count).Select(s => Best(s, level)!));
+        var near = Packs.Where(p => p.Skill == skill).GroupBy(p => Math.Abs(p.Level - level)).MinBy(g => g.Key)!.ToList();
+        return near[day.DayOfYear % near.Count];
+    }
+
+    public const string GoalsSetting = "PracticeGoals";
+
+    // What Peter asked to get better at (2026-12-22), until he picks others on the Practice tab.
+    public static readonly string[] FirstGoals = ["Pop-ups", "Shooting", "Aerials", "Defence"];
+
+    // A session: car control to warm up, then the goals (the one missed most against the bot first, then those practised
+    // least this week), then the other skills if there's time. About 8 minutes a step, and the minutes always add up.
+    public static List<PracticeStep> Plan(int minutes, int level, Drill? warmUp, string[] goals, string? weak, IReadOnlyDictionary<string, int> week, DateTime day)
+    {
+        var skills = Skills.Where(s => Packs.Any(p => p.Skill == s)).OrderBy(s => goals.Contains(s) ? 0 : 1).ThenBy(s => goals.Contains(s) && s == weak ? 0 : 1)
+            .ThenBy(s => week.GetValueOrDefault(s)); // stable: ties stay in Skills' order
+        List<Drill> drills = warmUp == null ? [] : [warmUp];
+        drills.AddRange(skills.Take(minutes * 2 / 15 - drills.Count).Select(s => Best(s, level, day)));
         return [.. drills.Select((d, i) => new PracticeStep(d, minutes / drills.Count + (i < minutes % drills.Count ? 1 : 0)))];
     }
 
