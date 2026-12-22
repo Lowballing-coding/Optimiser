@@ -348,7 +348,7 @@ public partial class ShotTrainerPage
         AgainstPanel.Visibility = goals.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AgainstRows.ItemsSource = goals.Select(g => new { What = g.Why, Info = $"{g.Count} of {goals.Sum(a => a.Count)}", Todo = Lessons.Get(Coach.LessonFor(g.Why)).Rule }).ToList();
         var last = matches.LastOrDefault(m => m.Goals?.Any(g => !g.Ours) == true);
-        Watch.Text = last == null ? "" : $"To watch back, your {last.Result.ToLowerInvariant()} at {last.Time:HH:mm}: go to 10 seconds before "
+        Watch.Text = last == null ? "" : $"To watch back, from the match you {last.Result.ToLowerInvariant()} at {last.Time:HH:mm}: go to 10 seconds before "
             + string.Join(", ", last.Goals!.Where(g => !g.Ours).Select(g => g.Clock)) + $" on the match clock, first from your teammate's view, then your own. {focus.Look}";
 
         var tips = Coach.WhenBest(matches);
