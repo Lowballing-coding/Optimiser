@@ -1,6 +1,7 @@
 <UserControl x:Class="Optimiser.RgbPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Optimiser">
   <UserControl.Resources>
     <!-- A round colour to pick. The ring shows the colour that's on. -->
     <Style x:Key="Swatch" TargetType="Button">
@@ -44,6 +45,8 @@
         <StackPanel>
           <TextBlock Text="One colour everywhere" Style="{StaticResource PanelTitle}" />
           <WrapPanel x:Name="Swatches" />
+          <local:LightsPreview x:Name="Preview" Margin="0,14,0,8" MaxWidth="900" HorizontalAlignment="Left" Visibility="Collapsed"
+                               AutomationProperties.Name="Live preview of the laptop's keyboard, its light bar and the Redragon keyboard" />
           <Border Height="1" Background="{StaticResource Line}" Margin="0,10,0,16" />
           <DockPanel>
             <Button x:Name="HandBack" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="20,0,0,0"

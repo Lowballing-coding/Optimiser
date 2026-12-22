@@ -73,7 +73,7 @@ public partial class RgbPage : UserControl
         var (found, laptop) = await Task.Run(() => (Rgb.Find(), MsiLights.Present));
         looking = false;
         if (sample) return;
-        DirectPanel.Visibility = laptop ? Visibility.Visible : Visibility.Collapsed;
+        Preview.Visibility = DirectPanel.Visibility = laptop ? Visibility.Visible : Visibility.Collapsed;
         DirectSwitch.IsChecked = MsiLights.On;
         apps = found;
         Show(Rgb.Colour, Rgb.Last);
@@ -87,6 +87,7 @@ public partial class RgbPage : UserControl
         custom.Background = want is { } mine && preset == null ? new SolidColorBrush(mine) : Paint("Surface");
         custom.Content = preset == null && want != null ? "" : "";
         HandBack.IsEnabled = want != null;
+        Preview.Show(want);
         SummaryDot.Fill = want == Rgb.Rainbow ? RainbowBrush : want == Rgb.Sweep ? SweepBrush : want is { } dot ? new SolidColorBrush(dot) : Brushes.Transparent;
 
         var name = want is { A: 0 } ? $"the {preset}" : preset ?? (want is { } w ? Rgb.Hex(w) : "");
@@ -174,9 +175,8 @@ public partial class RgbPage : UserControl
         sample = true;
         apps = Rgb.Match([("SteelSeries GG", "a"), ("Logitech G HUB", "c"), ("Wootility", "d"),
                           ("Redragon K530RGB Pro", "e")], []);
-        DirectPanel.Visibility = Visibility.Visible;
-        var orange = Presets[0].Colour;
-        Show(orange, new(orange, new Dictionary<Lighting, string?>
+        Preview.Visibility = DirectPanel.Visibility = Visibility.Visible;
+        Show(Rgb.Sweep, new(Rgb.Sweep, new Dictionary<Lighting, string?>
         {
             [Rgb.SteelSeriesGG] = null, [Rgb.LogitechGHub] = "It isn't running, or didn't answer.",
             [Rgb.RedragonBoard] = null,
