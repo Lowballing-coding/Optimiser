@@ -1048,7 +1048,7 @@ Check(!QuietProfile.BoostOff() && Settings.GetText(QuietProfile.SavedSetting) ==
 Settings.SetText(QuietProfile.SavedSetting, capped);
 
 // The top of Home names what's holding games back.
-Check(MainWindow.Summary(true, true, 3).Title.EndsWith("two things holding it back") && MainWindow.Summary(true, false, 0).Under.Contains("turbo boost")
+Check(MainWindow.Summary(true, true, 3).Title.StartsWith("Two things") && MainWindow.Summary(true, false, 0).Under.Contains("turbo boost")
       && MainWindow.Summary(false, true, 0).Under.Contains("Super Battery") && MainWindow.Summary(false, false, 1).Under.StartsWith("1 recommendation left")
       && MainWindow.Summary(false, false, 0).Title == "Ready to play", "Home says what's holding the laptop back");
 

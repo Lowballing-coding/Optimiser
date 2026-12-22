@@ -148,6 +148,9 @@ public partial class ShotTrainerPage
             PackList.Children.Add(Card(pack, level));
     }
 
+    // Two cards to a row, however wide the page is.
+    void OnCardRoom(object sender, SizeChangedEventArgs e) => ((WrapPanel)sender).ItemWidth = Math.Floor(e.NewSize.Width / 2);
+
     const string OwnSkill = "Your packs";
 
     // Kept as "code|name".

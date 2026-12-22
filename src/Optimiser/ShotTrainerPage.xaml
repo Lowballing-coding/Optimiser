@@ -31,7 +31,7 @@
     <!-- A shot in the Library: click it to play it next. Accent edge for the shots at the player's level. -->
     <Style x:Key="ShotCard" TargetType="Button">
       <Setter Property="Foreground" Value="{StaticResource Text}" />
-      <Setter Property="Background" Value="{StaticResource Surface}" />
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
       <Setter Property="Width" Value="268" />
       <Setter Property="Margin" Value="0,0,12,12" />
@@ -47,7 +47,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Line}" />
+                <Setter TargetName="Box" Property="Background" Value="#14FFFFFF" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Text}" />
@@ -140,18 +140,18 @@
               <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,14">
                 <WrapPanel x:Name="SkillPicker" />
               </Border>
-              <UniformGrid x:Name="PackList" Columns="2" Margin="0,0,-12,0" />
+              <WrapPanel x:Name="PackList" SizeChanged="OnCardRoom" Margin="0,0,-12,0" />
               <Border Style="{StaticResource Panel}" Margin="0,8,0,0">
                 <StackPanel>
                   <TextBlock Text="Add a pack" Style="{StaticResource PanelTitle}" />
                   <WrapPanel>
                     <StackPanel Margin="0,0,12,0">
                       <TextBlock Text="Code" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,0,6" />
-                      <TextBox x:Name="PackCode" Style="{DynamicResource Field}" Width="220" MaxLength="40" AutomationProperties.Name="Pack code" />
+                      <TextBox x:Name="PackCode" Style="{DynamicResource Field}" Width="184" MaxLength="40" AutomationProperties.Name="Pack code" />
                     </StackPanel>
                     <StackPanel Margin="0,0,12,0">
                       <TextBlock Text="Name" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,0,6" />
-                      <TextBox x:Name="PackName" Style="{DynamicResource Field}" Width="220" MaxLength="60" AutomationProperties.Name="Pack name" />
+                      <TextBox x:Name="PackName" Style="{DynamicResource Field}" Width="184" MaxLength="60" AutomationProperties.Name="Pack name" />
                     </StackPanel>
                     <Button Style="{StaticResource SecondaryButton}" Content="Add" VerticalAlignment="Bottom" Click="OnAddPack" />
                   </WrapPanel>
@@ -160,7 +160,7 @@
               </Border>
 
               <TextBlock Text="Custom maps" Style="{StaticResource GroupTitle}" />
-              <UniformGrid x:Name="MapList" Columns="2" Margin="0,0,-12,0" />
+              <WrapPanel x:Name="MapList" SizeChanged="OnCardRoom" Margin="0,0,-12,0" />
               <TextBlock x:Name="NoMaps" Style="{StaticResource MutedText}" FontSize="13" MaxWidth="720" HorizontalAlignment="Left"
                          Text="No custom maps found. Download some with Workshop Map Loader in BakkesMod, or with Shift, and they show up here." />
           </StackPanel>

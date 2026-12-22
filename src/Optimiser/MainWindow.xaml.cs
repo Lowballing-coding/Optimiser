@@ -276,9 +276,9 @@ public partial class MainWindow : Window
     public static (string Title, string Under) Summary(bool boostOff, bool superBattery, int left)
     {
         var more = left == 0 ? "" : $"{left} recommendation{(left == 1 ? "" : "s")} left that can make games run faster.";
-        if (boostOff && superBattery) return ("Ready to play, with two things holding it back", "The CPU's turbo boost is off and the laptop is in Super Battery, so games run slower.");
-        if (boostOff) return ("Ready to play, with one thing holding it back", "The CPU's turbo boost is off, so games run slower.");
-        if (superBattery) return ("Ready to play, with one thing holding it back", "The laptop is in Super Battery, its lowest power mode, so games run slower.");
+        if (boostOff && superBattery) return ("Two things are holding it back", "The CPU's turbo boost is off and the laptop is in Super Battery, so games run slower.");
+        if (boostOff) return ("One thing is holding it back", "The CPU's turbo boost is off, so games run slower.");
+        if (superBattery) return ("One thing is holding it back", "The laptop is in Super Battery, its lowest power mode, so games run slower.");
         return left == 0 ? ("Ready to play", "Everything Optimiser recommends for this PC is on.") : ("Ready to play, and could be faster", more);
     }
 
