@@ -315,6 +315,7 @@ using (var stress = new GpuStress(software: true))
     Check(stress.Run(TimeSpan.FromSeconds(10)).Verdict == Verdict.Errors, "the GPU test catches a wrong answer");
 }
 Check(Overclock.Parse("120,400") == (120, 400) && Overclock.Parse("bad") == null && Overclock.Parse(null) == null, "saved offsets read back");
+Check(System.Runtime.InteropServices.Marshal.SizeOf<NvGpu.ClockOffset>() == 24, "Nvidia's clock offset is the size its driver expects");
 Check(NvGpu.Open(out var noGpu) == null && noGpu != null, "no Nvidia GPU explains itself");
 
 // Screens: reading refresh rates works, whatever the runner's screen offers.
@@ -345,6 +346,7 @@ using (var k = Registry.CurrentUser.CreateSubKey(runKey))
 }
 const string storeApp = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\Optimiser.SelfTest_abc";
 using (var k = Registry.CurrentUser.CreateSubKey(storeApp + @"\Startup")) k.SetValue("State", 2, RegistryValueKind.DWord);
+using (var k = Registry.CurrentUser.CreateSubKey(storeApp + @"\Already off")) k.SetValue("State", 1, RegistryValueKind.DWord); // read first, and mustn't hide the one that's on
 try
 {
     var storeTweak = StartupApps.Tweak(backup, StartupApps.Find().Single(a => a.Name == "SelfTest"));

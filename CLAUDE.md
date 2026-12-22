@@ -20,6 +20,8 @@ Don't call a change done until CI is green and, for UI changes, you've looked at
 - `tests/Optimiser.Tests/`: a console self-check program, not a test framework. It uses a throwaway registry key under HKCU and a temp folder. Add checks there for anything that touches the system.
 - WPF projects don't have implicit `System.IO` usings, so add them explicitly.
 - The container can build (not run) the app: `apt-get update && apt-get install -y dotnet-sdk-10.0`, then `dotnet build src/Optimiser -c Release`. That catches compile errors before CI.
+- To see the real pages on Peter's laptop: Optimiser runs as admin, so computer use can't see or click it. `Optimiser.exe --snapshot <folder>` run elevated (one UAC prompt, ask first) takes pictures with the laptop's own data, though some are sample data (PC health, cleanup and every named state). It closes the running copy, so start that again with `schtasks /run /tn Optimiser`.
+- GPU clock offsets use NVML's `nvmlDeviceGet/SetClockOffsets`. The older `...ClkVfOffset` calls return "not supported" on the laptop's driver (621.47).
 - Epic replaced its launcher in late 2026: `C:\ProgramData\Epic\EpicGamesLauncher` is gone from Peter's laptop, and installs are in `%LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl` (`Games.EpicV2`). Keep reading both.
 - Anything that deletes files as admin must open each file without following links and check its real path is inside the allowed folder before deleting through that handle (see `Cleanup.DeleteInside`). TEMP and AppData can be pointed anywhere by a normal program.
 
