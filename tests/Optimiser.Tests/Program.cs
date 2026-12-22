@@ -681,6 +681,82 @@ File.WriteAllText(Path.Combine(Training.EpicManifests, "fn.item"), """{"AppName"
 Check(!Training.GameUpdating(), "installed Rocket League, another game updating: not updating");
 File.Move(Path.Combine(Training.EpicManifests, "rl.item"), Path.Combine(Training.EpicManifests, "Pending", "rl.item"));
 Check(Training.GameUpdating(), "Rocket League's manifest in Pending: updating");
+Training.EpicInstalls = Path.Combine(temp, "installations.jsonl");
+Check(Training.EpicInstall() == null, "no installs log from Epic's new launcher: Rocket League isn't in it");
+string[] epicLog =
+[
+    """{"version":1,"entries":3}""", """{"installationId":"f","artifactId":"Fortnite","complete":false}""",
+    """{"installationId":"r","artifactId":"Sugar","complete":false,"dir":"C:\\old"}""", """{"installationId":"r","artifactId":"Sugar","complete":true,"dir":"C:\\rl"}""",
+];
+File.WriteAllLines(Training.EpicInstalls, epicLog);
+Check(Training.EpicInstall()?["dir"]?.ToString() == @"C:\rl" && !Training.GameUpdating(), "Epic's new launcher: the last line about Rocket League counts, over the old manifests");
+File.WriteAllLines(Training.EpicInstalls, epicLog[..3]);
+Check(Training.GameUpdating(), "Epic's new launcher: an incomplete install is updating");
+File.WriteAllLines(Training.EpicInstalls, [.. epicLog, """{"installationId":"r","deleted":true}"""]);
+Check(Training.EpicInstall() == null, "Epic's new launcher: a removed install is gone");
+File.Delete(Training.EpicInstalls);
+
+Check(Drills.Packs.All(p => p.Code != null && Drills.Code(p.Code) == p.Code && Drills.Skills.Contains(p.Skill) && p.Level is >= 1 and <= 4)
+      && Drills.Packs.DistinctBy(p => p.Code).Count() == Drills.Packs.Length, "every built-in pack has a well-formed code of its own, a skill and a level");
+Check(Drills.Code(" a503264c a7eb-d282 ") == "A503-264C-A7EB-D282" && Drills.Code("A503-264C-A7EB") == null && Drills.Code("A503-264C-A7EB-D28;") == null,
+      "a typed pack code is tidied, and anything else is refused");
+var warm = Bakkes.Tko(1);
+var session = Drills.Plan(30, 2, warm, "Defence", new Dictionary<string, int> { ["Shooting"] = 20 });
+Check(session.Count == 3 && session.Sum(p => p.Minutes) == 30 && session[0].Drill == warm && session[1].Drill is { Skill: "Defence", Level: 2 }
+      && session[2].Drill.Skill == "Aerials", "a session: warm up, the weakest skill at your level, then the skill practised least this week");
+Check(Drills.Plan(15, 4, null, null, new Dictionary<string, int>()) is [{ Minutes: 8, Drill.Skill: "Shooting" }, { Minutes: 7 }], "a short session without TKO's plugin still adds up");
+var practised = Drills.Logged(["2026-01-01|Aerials|10", "2026-12-15|Aerials|10", "2026-12-20|Aerials|5"], new DateTime(2026, 12, 22), "Aerials", 7);
+Check(practised.Length == 3 && Drills.Week(practised, new DateTime(2026, 12, 22))["Aerials"] == 12 && Drills.Logged(practised, DateTime.Today, "Aerials", 0) == practised,
+      "practice adds up over the last 7 days, and old days are dropped");
+Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting",
+      "bot shots map to a skill");
+
+Bakkes.Folder = Path.Combine(temp, "bakkesmod");
+Check(!Bakkes.Installed && Bakkes.TkoRuns().Count == 0 && !Bakkes.Send(["load_freeplay"]).Result, "no BakkesMod: not installed, no runs, nothing sent");
+Directory.CreateDirectory(Path.Combine(Bakkes.Folder, "cfg"));
+Directory.CreateDirectory(Path.Combine(Bakkes.Folder, "data", "TKOAirRollPractice"));
+var allowed = Path.Combine(Bakkes.Folder, "data", "rcon_commands.cfg");
+File.WriteAllLines(allowed, ["sendback", "rcon_refresh_allowed"]);
+Bakkes.Allow(Bakkes.Used);
+Bakkes.Allow(Bakkes.Used);
+Check(File.ReadAllLines(allowed) is ["sendback", "rcon_refresh_allowed", "load_training", ..] && File.ReadAllLines(allowed).Length == Bakkes.Used.Length + 1,
+      "BakkesMod's list keeps what's there and gets each command once");
+File.WriteAllLines(Path.Combine(Bakkes.Folder, "data", "TKOAirRollPractice", "sessions.csv"),
+    ["utc,outcome,difficulty,seed,targets,judged,score,accuracy_percent,best_combo,perfect,great,good,miss,hitches",
+     "2026-12-09T17:03:41Z,stopped,Easy,1,128,6,1681,93.36,6,3,3,0,0,0", "2026-12-09T17:07:34Z,complete,Medium,2,32,32,4590,47.81,7,1,5,14,12,0"]);
+Check(Bakkes.TkoRuns() is [{ Difficulty: "Medium", Accuracy: 47.81, BestCombo: 7 }], "TKO's runs are read, without the ones stopped early");
+var mods = Path.Combine(temp, "rl", "TAGame", "CookedPCConsole", "mods", "LethIceRings_1.0.0");
+Directory.CreateDirectory(mods);
+File.WriteAllText(Path.Combine(mods, "LethIceRings.upk"), "");
+File.WriteAllText(Path.Combine(mods, "..", "Labs_Utopia_P.upk"), "");
+Check(Bakkes.Maps(Path.Combine(temp, "rl"), temp) is [{ Name: "Ice Rings", Commands: [var load] }] && load.EndsWith("/LethIceRings.upk\"") && !load.Contains('\\'),
+      "custom maps are found, without the game's own");
+
+// A stand-in for BakkesMod's console: takes the password, then keeps what it's sent.
+using (var listener = new System.Net.HttpListener())
+{
+    var port = 49000 + Environment.ProcessId % 1000;
+    listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+    listener.Start();
+    File.WriteAllText(Path.Combine(Bakkes.Folder, "cfg", "config.cfg"), $"rcon_port \"{port}\" //\r\nrcon_password \"secret\" //\r\n");
+    List<string> heard = [];
+    async Task Answer()
+    {
+        var socket = (await (await listener.GetContextAsync()).AcceptWebSocketAsync(null)).WebSocket;
+        var buffer = new byte[1000];
+        while (await socket.ReceiveAsync(buffer, default) is { MessageType: System.Net.WebSockets.WebSocketMessageType.Text } got)
+        {
+            heard.Add(System.Text.Encoding.UTF8.GetString(buffer, 0, got.Count));
+            if (heard.Count == 1)
+                await socket.SendAsync(System.Text.Encoding.UTF8.GetBytes(heard[0] == "rcon_password \"secret\"" ? "authyes" : "authno"),
+                    System.Net.WebSockets.WebSocketMessageType.Text, true, default);
+        }
+    }
+    var answering = Answer();
+    Check(Bakkes.Send(["load_freeplay", "wait 0", "tkoar_start"]).Result && answering.Wait(5000) && heard is [_, "load_freeplay", "tkoar_start"],
+          "commands reach BakkesMod's console in order, after its password");
+}
+
 Check(Training.Clips().Count == 0, "no clips folder: no clips");
 Directory.CreateDirectory(Training.ClipsFolder);
 var older = Path.Combine(Training.ClipsFolder, "older.mp4");

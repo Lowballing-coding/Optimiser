@@ -22,6 +22,7 @@ public partial class ShotTrainerPage : UserControl
             pick.Checked += OnLevel;
             LevelPicker.Children.Add(pick);
         }
+        SetUpPractice();
         ticker.Tick += (_, _) => OnTick();
         saver.Tick += (_, _) => SaveNow();
         IsVisibleChanged += (_, _) =>
@@ -52,6 +53,7 @@ public partial class ShotTrainerPage : UserControl
     // Re-read each time the page opens: the trainer's own window may have changed the file.
     void Show()
     {
+        ShowPractice(); // needs BakkesMod, not the trainer
         if (!Training.Installed)
         {
             (State.Text, StateDot.Fill) = ($"The shot trainer isn't in {Training.Folder}.", Paint("Muted"));
@@ -190,10 +192,12 @@ public partial class ShotTrainerPage : UserControl
     void OnTab(object sender, RoutedEventArgs e)
     {
         if (StatsTab == null) return; // the first tab is checked while the page loads
-        var tab = sender == ClipsTabButton ? ClipsTab : sender == StatsTabButton ? StatsTab : sender == LibraryTabButton ? LibraryTab : TrainingTab;
-        foreach (var t in new[] { TrainingTab, LibraryTab, ClipsTab, StatsTab }) t.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
+        var tab = sender == ClipsTabButton ? ClipsTab : sender == StatsTabButton ? StatsTab : sender == LibraryTabButton ? LibraryTab
+            : sender == PracticeTabButton ? PracticeTab : TrainingTab;
+        foreach (var t in new[] { PracticeTab, TrainingTab, LibraryTab, ClipsTab, StatsTab }) t.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
         if (tab == ClipsTab) ShowClips();
         else LetGo();
+        if (tab == PracticeTab && !sample) ShowPractice();
         if (tab == StatsTab && !sample) ShowStats();
         if (tab == LibraryTab && !sample) ShowLibrary();
     }
@@ -268,7 +272,7 @@ public partial class ShotTrainerPage : UserControl
             Change(s => s["shots"] = new JsonArray([.. Enumerable.Range(0, count).Select(i => (JsonNode?)(i == shot.Index))]));
             ShowSettings(Training.Load());
             OnStart(sender, e);
-            LibraryNote.Text = $"Starting Rocket League with only {shot.Name} ticked. Tick more on the Training tab.";
+            LibraryNote.Text = $"Starting Rocket League with only {shot.Name} ticked. Tick more on the Bot shots tab.";
         }
         catch (Exception ex) { LibraryNote.Text = $"Couldn't reach the trainer: {ex.Message}"; }
     }
@@ -749,6 +753,7 @@ public partial class ShotTrainerPage : UserControl
     public void ShowSample()
     {
         sample = true;
+        TrainingTabButton.IsChecked = true;
         Buttons.Visibility = Keys.Visibility = WithGameRow.Visibility = WithGamePanel.Visibility = Controls.Visibility = Visibility.Visible;
         (State.Text, StateDot.Fill) = ("Training is running.", Paint("Good"));
         ShowSettings(new JsonObject

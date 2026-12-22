@@ -93,19 +93,95 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="0,0,14,28">
       <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
-                 Text="Training-pack shots in Rocket League with Necto, a real AI bot, defending and challenging you. Changes here reach the game at the next shot, so you can tune it while you play." />
+                 Text="Practice runs drills in the game through BakkesMod. Bot shots gives you shots with Necto, a real AI bot, defending and challenging you." />
 
       <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,20,0,0">
         <StackPanel Orientation="Horizontal">
-          <RadioButton x:Name="TrainingTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Training"
+          <RadioButton x:Name="PracticeTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Practice"
                        IsChecked="True" Checked="OnTab" />
+          <RadioButton x:Name="TrainingTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Bot shots" Checked="OnTab" />
           <RadioButton x:Name="LibraryTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Library" Checked="OnTab" />
           <RadioButton x:Name="ClipsTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Clips" Checked="OnTab" />
           <RadioButton x:Name="StatsTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Stats" Checked="OnTab" />
         </StackPanel>
       </Border>
 
-      <StackPanel x:Name="TrainingTab">
+      <StackPanel x:Name="PracticeTab">
+        <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+          <StackPanel>
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top">
+                <StackPanel x:Name="MinutesPicker" Orientation="Horizontal" />
+              </Border>
+              <StackPanel Margin="0,0,20,0">
+                <TextBlock Text="Practice session" Style="{StaticResource PanelTitle}" Margin="0,0,0,4" />
+                <TextBlock x:Name="PlanNote" Style="{StaticResource MutedText}" FontSize="13" />
+              </StackPanel>
+            </DockPanel>
+            <StackPanel x:Name="PlanList" Margin="0,20,0,4" />
+            <WrapPanel>
+              <Button x:Name="SessionButton" Style="{StaticResource AccentButton}" Content="Start session" MinWidth="120" Click="OnSession"
+                      ToolTip="Loads each drill in the game and moves on by itself when its time is up" />
+              <Button x:Name="SkipButton" Style="{StaticResource SecondaryButton}" Content="Next drill" Margin="10,0,0,0" Click="OnSkip" />
+            </WrapPanel>
+            <DockPanel Margin="0,16,0,0">
+              <Ellipse x:Name="PracticeDot" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center" Fill="{StaticResource Muted}" />
+              <TextBlock x:Name="PracticeState" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="Rocket League needs to be open without anti-cheat for this. If it's closed, Epic opens so you can start it that way." />
+            </DockPanel>
+            <Border Height="1" Background="{StaticResource Line}" Margin="0,18,0,14" />
+            <TextBlock x:Name="WeekText" Style="{StaticResource MutedText}" FontSize="13" />
+            <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,8,0,0"
+                       Text="Online play is off in Rocket League while anti-cheat is off. To play online again, close the game and open it as usual." />
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="TkoPanel" Style="{StaticResource Panel}" Margin="0,20,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+              <Border Style="{StaticResource SegmentBox}">
+                <StackPanel x:Name="TkoPicker" Orientation="Horizontal" />
+              </Border>
+              <Button Style="{StaticResource AccentButton}" Content="Start aerial control" Margin="0,12,0,0" HorizontalAlignment="Right" Click="OnTko" />
+            </StackPanel>
+            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+              <TextBlock Text="TKO's aerial control" Style="{StaticResource PanelTitle}" Margin="0,0,0,4" />
+              <TextBlock Style="{StaticResource MutedText}" FontSize="13" Text="Ghost cars fly at you in free play: turn your car to match each one as it arrives." />
+              <TextBlock x:Name="TkoNote" FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <TextBlock Text="Training packs" Style="{StaticResource GroupTitle}" />
+        <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,14">
+          <WrapPanel x:Name="SkillPicker" />
+        </Border>
+        <WrapPanel x:Name="PackList" />
+        <Border Style="{StaticResource Panel}" Margin="0,8,0,0">
+          <StackPanel>
+            <TextBlock Text="Add a pack" Style="{StaticResource PanelTitle}" />
+            <WrapPanel>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="Code" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,0,6" />
+                <TextBox x:Name="PackCode" Style="{DynamicResource Field}" Width="220" MaxLength="40" AutomationProperties.Name="Pack code" />
+              </StackPanel>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="Name" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,0,0,6" />
+                <TextBox x:Name="PackName" Style="{DynamicResource Field}" Width="220" MaxLength="60" AutomationProperties.Name="Pack name" />
+              </StackPanel>
+              <Button Style="{StaticResource SecondaryButton}" Content="Add" VerticalAlignment="Bottom" Click="OnAddPack" />
+            </WrapPanel>
+            <TextBlock x:Name="PackNote" Style="{StaticResource MutedText}" FontSize="13" Margin="0,10,0,0" Text="Your packs are listed first." />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Custom maps" Style="{StaticResource GroupTitle}" />
+        <WrapPanel x:Name="MapList" />
+        <TextBlock x:Name="NoMaps" Style="{StaticResource MutedText}" FontSize="13" MaxWidth="720" HorizontalAlignment="Left"
+                   Text="No custom maps found. Download some with Workshop Map Loader in BakkesMod, or with Shift, and they show up here." />
+      </StackPanel>
+
+      <StackPanel x:Name="TrainingTab" Visibility="Collapsed">
         <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
           <StackPanel>
             <TextBlock Text="Shot trainer" Style="{StaticResource PanelTitle}" />
@@ -301,7 +377,7 @@
 
       <StackPanel x:Name="ClipsTab" Visibility="Collapsed">
         <TextBlock x:Name="NoClips" Style="{StaticResource MutedText}" FontSize="13" Margin="0,20,0,0" MaxWidth="720" HorizontalAlignment="Left"
-                   Text="No clips yet. Press D-pad up in game, or Save clip on the Training tab, to keep the last few seconds as a video." />
+                   Text="No clips yet. Press D-pad up in game, or Save clip on the Bot shots tab, to keep the last few seconds as a video." />
         <Grid x:Name="ClipView" Margin="0,20,0,0">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="2*" />
