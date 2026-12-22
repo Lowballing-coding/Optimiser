@@ -8,7 +8,8 @@ public record FanCurve(int[] Cpu, int[] Gpu);
 // The presets, the never-dips rule and Cooler Boost's switch come from GhostDeck 1.34.0 (MIT, see THIRD-PARTY-NOTICES.md).
 public static class Fans
 {
-    public const string ModeSetting = "LaptopMode", KeepSetting = "LaptopKeep", CurveSetting = "FanCurveOn", SpeedsSetting = "FanCurveSpeeds";
+    public const string ModeSetting = "LaptopMode", KeepSetting = "LaptopKeep", CurveSetting = "FanCurveOn", SpeedsSetting = "FanCurveSpeeds",
+        GamingSetting = "ExtremeForGames", BeforeSetting = "LaptopModeBeforeGame";
     public const int TooHot = 95, HotChecks = 3; // checked every 5 seconds
     const byte Boost = 0x98, BoostBit = 0x80, CpuTemps = 0x69, CpuSpeeds = 0x72, GpuTemps = 0x81, GpuSpeeds = 0x8A;
 
@@ -100,25 +101,58 @@ public static class Fans
         }
     }
 
-    // Switches MSI's mode and puts your curve back on top, except in Silent.
-    public static void UseMode(LaptopMode mode)
+    // Switches MSI's mode and puts your curve back on top, except in Silent. picked: by you, so it's kept, and a game that's
+    // running leaves it alone when it closes.
+    public static void UseMode(LaptopMode mode, bool picked = true)
     {
         lock (gate)
         {
             live = false;
             Msi.Set(mode);
-            Settings.SetText(ModeSetting, mode.ToString());
+            if (picked)
+            {
+                Settings.SetText(ModeSetting, mode.ToString());
+                Settings.SetText(BeforeSetting, null);
+            }
             if (mode == LaptopMode.Silent) Settings.Set(CurveSetting, false);
             else if (Settings.Get(CurveSetting, false)) UseCurve(Saved());
         }
     }
 
-    // What was picked on the Laptop page, after a start or a wake. A curve still running after a crash is taken on again
-    // either way, so it's watched.
-    public static void Restore()
+    // With "Extreme Performance while gaming" on: MSI's Extreme Performance while a game runs, then the mode from before.
+    // Not on battery, where the laptop holds the GPU back anyway.
+    public static void ForGame(bool playing)
     {
         lock (gate)
         {
+            var before = Settings.GetText(BeforeSetting);
+            if (playing)
+            {
+                if (before != null || !Settings.Get(GamingSetting, false) || Stats.OnBattery()) return;
+                if (Msi.Current() is not { Mode: not LaptopMode.Extreme and var mode }) return; // already there, or a mix that's not MSI's
+                Settings.SetText(BeforeSetting, mode.ToString()); // first, so a crash mid-game still gets it put back
+                UseMode(LaptopMode.Extreme, picked: false);
+            }
+            else if (before != null)
+            {
+                Settings.SetText(BeforeSetting, null);
+                // Only if it's still in Extreme: a mode picked in MSI Center since, or a restart, stays.
+                if (Enum.TryParse<LaptopMode>(before, out var mode) && Msi.Current() is { Mode: LaptopMode.Extreme }) UseMode(mode, picked: false);
+            }
+        }
+    }
+
+    // What was picked on the Laptop page, after a start or a wake. A curve still running after a crash is taken on again
+    // either way, so it's watched. playing: it woke with a game still open, so back to the mode for that.
+    public static void Restore(bool playing = false)
+    {
+        lock (gate)
+        {
+            if (playing && Settings.GetText(BeforeSetting) != null)
+            {
+                UseMode(LaptopMode.Extreme, picked: false);
+                return;
+            }
             var curve = Settings.Get(CurveSetting, false);
             if (Settings.Get(KeepSetting, true) && Enum.TryParse<LaptopMode>(Settings.GetText(ModeSetting), out var mode)) UseMode(mode);
             else if (curve && (Settings.Get(KeepSetting, true) || Msi.Current() is { Curve: true })) UseCurve(Saved());

@@ -91,7 +91,7 @@
           <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0"
                      Text="MSI Center can stay installed, but it sets its own mode when it starts, and its page won't show a change made here." />
           <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0"
-                     Text="Extreme Performance here doesn't add MSI Center's GPU overclock. The Overclock page finds one that's tested on your own GPU." />
+                     Text="To use Extreme Performance only while you play, switch on Extreme Performance while gaming on the Optimisations page. It doesn't add MSI Center's GPU overclock. The Overclock page finds one that's tested on your own GPU." />
         </StackPanel>
       </Border>
     </StackPanel>

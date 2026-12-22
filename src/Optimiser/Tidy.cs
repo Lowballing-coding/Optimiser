@@ -91,6 +91,7 @@ public record CleanupFind(CleanupSpot Spot, List<string> Files, long Bytes);
 public static class Cleanup
 {
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    static string LocalLow => Path.Combine(Path.GetDirectoryName(Local)!, "LocalLow");
     static string Drive => Path.GetPathRoot(Environment.SystemDirectory)!;
 
     public static List<CleanupSpot> Spots() =>
@@ -98,7 +99,10 @@ public static class Cleanup
         new("Temporary files", "Left behind by installers and apps. Only files untouched for a week, so nothing in use goes.",
             [Path.Combine(Local, "Temp"), Path.Combine(Path.GetDirectoryName(Environment.SystemDirectory)!, "Temp")], 7),
         new("Old shader caches", "Graphics drivers rebuild these as you play. Only ones a month old, so your current games keep theirs.",
-            [Path.Combine(Local, "NVIDIA", "DXCache"), Path.Combine(Local, "NVIDIA", "GLCache"), Path.Combine(Local, "D3DSCache"), Path.Combine(Local, "AMD", "DxCache")], 30),
+            [Path.Combine(Local, "NVIDIA", "DXCache"), Path.Combine(Local, "NVIDIA", "GLCache"), Path.Combine(Local, "D3DSCache"),
+             // where Nvidia's drivers have kept theirs since about 2023, and Intel's
+             Path.Combine(LocalLow, "NVIDIA", "DXCache"), Path.Combine(LocalLow, "NVIDIA", "PerDriverVersion", "DXCache"), Path.Combine(LocalLow, "Intel", "ShaderCache"),
+             Path.Combine(Local, "AMD", "DxCache")], 30),
         new("Leftover driver installers", "Unpacked Nvidia and AMD installers from past driver updates. The installed driver doesn't need them.",
             [Path.Combine(Drive, "NVIDIA"), Path.Combine(Drive, "AMD"),
              Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NVIDIA Corporation", "Downloader")], 14),
@@ -128,30 +132,30 @@ public static class Cleanup
             var roots = find.Spot.Folders.Where(Allowed).Select(FinalPath).OfType<string>().ToList();
             foreach (var file in find.Files)
                 if (DeleteInside(file, roots) is { } bytes) freed += bytes;
-            foreach (var root in find.Spot.Folders.Where(Allowed)) RemoveEmpty(root);
+            foreach (var root in find.Spot.Folders.Where(Allowed)) RemoveEmpty(root, roots, DateTime.Now.AddDays(-find.Spot.Days));
         }
         return freed;
     }
 
-    // Opens the file itself (not what a link points to), checks where it really is, then deletes through that same handle.
+    // Opens the file or folder itself (not what a link points to), checks where it really is, then deletes through that same
+    // handle. Windows refuses a folder with anything in it.
     public static long? DeleteInside(string path, List<string> roots)
     {
-        using var h = CreateFile(path, DeleteAccess | ReadAttributes, ShareAll, IntPtr.Zero, OpenExisting, OpenReparsePoint, IntPtr.Zero);
+        using var h = CreateFile(path, DeleteAccess | ReadAttributes, ShareAll, IntPtr.Zero, OpenExisting, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
         if (h.IsInvalid || !GetFileInformationByHandle(h, out var info) || (info.Attributes & (uint)FileAttributes.ReparsePoint) != 0) return null;
         if (Final(h) is not { } real || !roots.Any(r => real.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase))) return null;
         var delete = 1;
         return SetFileInformationByHandle(h, FileDispositionInfo, ref delete, sizeof(int)) ? (long)info.SizeHigh << 32 | info.SizeLow : null;
     }
 
-    // Empty folders left after the files went, deepest first. The folder itself stays.
-    static void RemoveEmpty(string root)
+    // Empty folders left after the files went, deepest first. The folder itself stays, and so does one made since the
+    // cut-off, which a program may be about to use.
+    public static void RemoveEmpty(string root, List<string> roots, DateTime before)
     {
         if (new DirectoryInfo(root).Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        foreach (var dir in new DirectoryInfo(root).EnumerateDirectories("*", options).Select(d => d.FullName).OrderByDescending(d => d.Length).ToList())
-            try { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+        foreach (var dir in new DirectoryInfo(root).EnumerateDirectories("*", options).Where(d => d.CreationTime < before).Select(d => d.FullName).OrderByDescending(d => d.Length).ToList())
+            DeleteInside(dir, roots);
     }
 
     // A folder is only cleaned if it really is in your profile, Windows' own Temp folder, or a driver folder at the top of

@@ -24,6 +24,8 @@ public sealed class Overlay : Window
 
     static Overlay? shown;
     static Stats? stats;
+    static double? cpuTemp;
+    static int readingTemp;
     static (DateTime Game, double TempMax) peaks = (default, double.MinValue);
 
     static readonly Brush Label = Frozen(0xE8, 0xE8, 0xE8), Good = Frozen(0x8B, 0xE0, 0x4E), Fair = Frozen(0xE8, 0xD8, 0x4A),
@@ -79,7 +81,8 @@ public sealed class Overlay : Window
             if (peaks.Game != game.Session.Start) peaks = (game.Session.Start, double.MinValue);
             if (r.GpuTemp is { } t) peaks.TempMax = Math.Max(peaks.TempMax, t);
             Network.ForOverlay = true;
-            shown.Fill(Layout(Bars(game.Session, game.Current, r, CpuTemp(), new(peaks.TempMax == double.MinValue ? null : peaks.TempMax), Network.Now()),
+            ReadCpuTemp();
+            shown.Fill(Layout(Bars(game.Session, game.Current, r, cpuTemp, new(peaks.TempMax == double.MinValue ? null : peaks.TempMax), Network.Now()),
                 Settings.GetText(LayoutSetting), Settings.GetList(HiddenSetting)));
             if (!shown.IsVisible) shown.Show();
             shown.Place(GetForegroundWindow());
@@ -96,9 +99,17 @@ public sealed class Overlay : Window
         stats = null;
     }
 
-    // Windows' own reading of the hottest ACPI thermal zone, which on laptops sits by the CPU. A true CPU core reading
-    // needs a third-party kernel driver, which isn't worth the risk.
-    static double? CpuTemp() => Heat.Zones() is { Count: > 0 } zones ? zones.Max(z => z.Celsius) : null;
+    // MSI's own CPU sensor on a laptop Optimiser knows, else the hottest of Windows' ACPI zones, which on laptops sits by the
+    // CPU. Off the UI thread, as the firmware can be slow to answer; it shows a second later.
+    static void ReadCpuTemp()
+    {
+        if (Interlocked.Exchange(ref readingTemp, 1) == 1) return; // the last one hasn't answered yet
+        Task.Run(() =>
+        {
+            try { cpuTemp = Heat.CpuTemp(); }
+            finally { readingTemp = 0; }
+        });
+    }
 
     // FPS: green at 100 and up, yellow from 60, red below.
     static Tone FpsTone(double? fps) => fps switch { null => Tone.Plain, >= 100 => Tone.Good, >= 60 => Tone.Fair, _ => Tone.Bad };

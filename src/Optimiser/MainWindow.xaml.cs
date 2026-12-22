@@ -161,7 +161,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            App.Hardware = await Task.Run(Hardware.Detect);
+            App.Hardware = await Task.Run(() =>
+            {
+                StartupApps.Find(); // looks up Store apps' names here, so Refresh doesn't wait for them
+                return Hardware.Detect();
+            });
             ShowHardware(App.Hardware);
             Refresh();
             _ = ShowHealth();
@@ -890,7 +894,7 @@ public partial class MainWindow : Window
             : mode == ProfileMode.Off ? ("Gaming profile off", "It won't switch on for games. Choose Automatic to have it switch on while a game runs.", Paint("Muted"))
             : mode == ProfileMode.On ? ("Gaming profile on", "You switched it on, so it stays on until you choose Automatic or Off.", Paint("Good"))
             : running.Count > 0 ? ("Gaming profile on", $"{string.Join(", ", running)} {(running.Count == 1 ? "is" : "are")} running.", Paint("Good"))
-            : !App.GamesScanned ? ("Looking for games", "Checking your Steam and Epic libraries.", Paint("Muted"))
+            : !App.GamesScanned ? ("Looking for games", "Checking your game libraries.", Paint("Muted"))
             : AutoStart.IsOn() ? ("Waiting for a game", $"{watching} Optimiser runs in the tray, so this works with the window closed too.", Paint("Muted"))
             : ("Waiting for a game", $"{watching} This only works while Optimiser is open. Turn on \"Run in the background and start "
                                    + "with Windows\" on the Optimisations page so it keeps working after you close the window.", Paint("Warn"));

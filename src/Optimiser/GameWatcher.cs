@@ -236,6 +236,8 @@ public sealed class GameWatcher : IDisposable
                 }
             }
             catch (Exception e) { Warning?.Invoke($"Couldn't change the screen's refresh rate: {e.Message}"); }
+            try { Fans.ForGame(full); }
+            catch (Exception e) { Warning?.Invoke($"Couldn't switch the laptop's mode for the game. {e.Message}"); }
             try
             {
                 if (!Settings.Get(QuietProfile.Setting, false)) return;
@@ -346,6 +348,7 @@ public sealed class GameWatcher : IDisposable
         stops.Dispose();
         if (Settings.Get(DesktopHzSetting, false)) FullRates();
         QuietProfile.Lift();
+        lock (rates) Fans.ForGame(false);
     }
 
     const uint ProcessSetInformation = 0x0200, ProcessQueryLimited = 0x1000, HighPriorityClass = 0x80;

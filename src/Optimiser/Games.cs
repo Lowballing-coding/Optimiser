@@ -9,7 +9,7 @@ public record Game(string Name, string Folder, string Source)
     public string Detail => $"{Source}: {Folder}";
 }
 
-// Finds installed games: Steam and Epic libraries, plus folders added by hand. A process counts as a game
+// Finds installed games: Steam, Epic, EA, Ubisoft and GOG libraries, plus folders added by hand. A process counts as a game
 // when its .exe lives inside one of these folders.
 public static partial class Games
 {
@@ -21,7 +21,8 @@ public static partial class Games
         var steam = Reg.Read(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath") as string;
         var epic = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             @"Epic\EpicGamesLauncher\Data\Manifests");
-        return [.. Visible(Steam(steam).Concat(Epic(epic)).Concat(Added()))
+        var epic2 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"com.epicgames.eglv2\installations.jsonl");
+        return [.. Visible(Steam(steam).Concat(Epic(epic)).Concat(EpicV2(epic2)).Concat(OtherStores()).Concat(Added()))
             .Where(g => Directory.Exists(g.Folder))
             .DistinctBy(g => Path.GetFullPath(g.Folder).TrimEnd('\\').ToLowerInvariant())
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)];
@@ -62,7 +63,37 @@ public static partial class Games
         return games;
     }
 
-    // Epic writes one JSON .item file per install.
+    // The Epic launcher that replaced the old one in late 2026 (and removed its files) keeps a log instead: a header, then one
+    // line of JSON per change, where an install's last line is how it is now. It has no names; Windows' list of installed
+    // programs does.
+    public static List<Game> EpicV2(string log)
+    {
+        var installs = new Dictionary<string, Game?>();
+        try
+        {
+            using var reader = new StreamReader(new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)); // the launcher may be writing it
+            while (reader.ReadLine() is { } line)
+            {
+                try
+                {
+                    using var json = JsonDocument.Parse(line);
+                    string? Text(string name) => json.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                    if (Text("installationId") is not { } id) continue; // the header
+                    installs[id] = null; // removed, unless this line says where it is
+                    if (Text("dir") is not { Length: > 0 } dir || Text("parentInstallationId") != null // an add-on
+                        || (json.RootElement.TryGetProperty("deleted", out var deleted) && deleted.ValueKind != JsonValueKind.False)) continue;
+                    var folder = Path.GetFullPath(dir).TrimEnd('\\');
+                    var name = Reg.Read($@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\EpicGames-{Text("artifactId")}", "DisplayName") as string;
+                    if (!TooBroad(folder)) installs[id] = new(name ?? Path.GetFileName(folder), folder, "Epic Games");
+                }
+                catch { } // a half-written or odd line
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the old launcher, or none
+        return [.. installs.Values.OfType<Game>()];
+    }
+
+    // The older Epic launcher writes one JSON .item file per install.
     public static List<Game> Epic(string manifests)
     {
         var games = new List<Game>();
@@ -83,23 +114,59 @@ public static partial class Games
         return games;
     }
 
+    // The EA app, Ubisoft Connect and GOG Galaxy each write one registry key per installed game, with its folder in it.
+    // ponytail: Xbox and Battle.net games aren't found; their folders can be added by hand.
+    static IEnumerable<Game> OtherStores()
+    {
+        const string software = @"HKEY_LOCAL_MACHINE\SOFTWARE\", software32 = software + @"WOW6432Node\";
+        return [.. FromRegistry(software + "EA Games", "Install Dir", "DisplayName", "EA app"),
+                .. FromRegistry(software32 + "EA Games", "Install Dir", "DisplayName", "EA app"),
+                .. FromRegistry(software32 + @"Ubisoft\Launcher\Installs", "InstallDir", null, "Ubisoft Connect"),
+                .. FromRegistry(software32 + @"GOG.com\Games", "path", "gameName", "GOG")];
+    }
+
+    // Named by nameValue, else by its folder.
+    public static List<Game> FromRegistry(string key, string folderValue, string? nameValue, string store)
+    {
+        var games = new List<Game>();
+        using var root = Reg.Open(key);
+        foreach (var id in root?.GetSubKeyNames() ?? [])
+        {
+            try
+            {
+                using var k = root!.OpenSubKey(id);
+                if (k?.GetValue(folderValue) is not string { Length: > 0 } path || k.GetValue("dependsOn") is string { Length: > 0 }) continue; // GOG's add-ons
+                var folder = Path.GetFullPath(path).TrimEnd('\\'); // Ubisoft writes it with forward slashes
+                if (!TooBroad(folder))
+                    games.Add(new(nameValue != null && k.GetValue(nameValue) is string { Length: > 0 } name ? name : Path.GetFileName(folder), folder, store));
+            }
+            catch { } // an odd entry is skipped, as with Steam's and Epic's files
+        }
+        return games;
+    }
+
     public static IEnumerable<Game> Added() =>
         Settings.GetList(FoldersSetting).Select(f => new Game(Path.GetFileName(f.TrimEnd('\\')), f, AddedByYou));
 
-    // Returns why a folder was refused. Every program inside a game folder counts as a game, so a drive or a
-    // folder like Program Files would put the whole PC on the gaming profile.
-    public static string? Add(string folder)
+    // Every program inside a game folder counts as a game, so a drive or a folder like Program Files would put the whole
+    // PC on the gaming profile.
+    static bool TooBroad(string full)
     {
-        var full = Path.GetFullPath(folder).TrimEnd('\\');
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
         var system = new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles,
                              Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile,
                              Environment.SpecialFolder.CommonApplicationData }
             .Select(f => Environment.GetFolderPath(f).TrimEnd('\\')).Where(f => f != "");
-        if (Path.GetPathRoot(full)?.TrimEnd('\\') == full
+        return Path.GetPathRoot(full)?.TrimEnd('\\') == full
             || full.StartsWith(windows + "\\", StringComparison.OrdinalIgnoreCase)
-            || system.Any(s => s.Equals(full, StringComparison.OrdinalIgnoreCase) || s.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase)))
-            return "That folder has more than games in it. Choose the folder one game is installed in.";
+            || system.Any(s => s.Equals(full, StringComparison.OrdinalIgnoreCase) || s.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Returns why a folder was refused.
+    public static string? Add(string folder)
+    {
+        var full = Path.GetFullPath(folder).TrimEnd('\\');
+        if (TooBroad(full)) return "That folder has more than games in it. Choose the folder one game is installed in.";
         Settings.SetList(FoldersSetting, [.. Settings.GetList(FoldersSetting).Append(full).Distinct(StringComparer.OrdinalIgnoreCase)]);
         Settings.SetList(HiddenSetting, [.. Settings.GetList(HiddenSetting).Where(f => !f.Equals(full, StringComparison.OrdinalIgnoreCase))]);
         return null;
