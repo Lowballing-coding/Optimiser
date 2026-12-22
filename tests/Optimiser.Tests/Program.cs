@@ -751,6 +751,41 @@ Check(practised.Length == 3 && Drills.Week(practised, new DateTime(2026, 12, 22)
 Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting" && Drills.SkillOf("8. Pop and air dribble") == "Pop-ups",
       "bot shots map to a skill");
 
+// Two matches as the Stats API sends them, one message straight after another, with Data as text or not.
+static string Message(string name, string data, bool asText = true) =>
+    $$"""{"Event":"{{name}}","Data":{{(asText ? System.Text.Json.JsonSerializer.Serialize(data) : data)}}}""";
+static string Update(int goals, int shots, int theirs, bool replay = false) => $$$"""
+    {"MatchGuid":"A","Players":[{"Name":"Me","PrimaryId":"Epic|abcdef12|0","Shortcut":1,"TeamNum":1,"Goals":{{{goals}}},"Shots":{{{shots}}},"Saves":2},
+    {"Name":"You","PrimaryId":"Epic|99999999|0","Shortcut":2,"TeamNum":0,"Goals":{{{theirs}}},"Shots":4,"Saves":1}],
+    "Game":{"bReplay":{{{(replay ? "true" : "false")}}},"Teams":[{"TeamNum":0,"Score":{{{theirs}}}},{"TeamNum":1,"Score":{{{goals}}}}]}}
+    """;
+static string Hit(string who, int z, int x = 0) => $$$"""{"Players":[{"Name":"{{{who}}}","Shortcut":{{{(who == "Me" ? 1 : 2)}}},"TeamNum":{{{(who == "Me" ? 1 : 0)}}}}],"Ball":{"Location":{"X":{{{x}}},"Y":-1700,"Z":{{{z}}} } } }""";
+static List<Played> Followed(params string[] messages)
+{
+    List<Played> found = [];
+    Coach.Follow(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(string.Concat(messages))), "abcdef12", found.Add).Wait();
+    return found;
+}
+var online = Followed(Message("MatchCreated", """{"MatchGuid":"A"}"""), Message("UpdateState", Update(0, 0, 0)),
+    Message("BallHit", Hit("Me", 120)), Message("BallHit", Hit("Me", 700)), Message("BallHit", Hit("Me", 800)), // one pop-up, one aerial
+    Message("BallHit", Hit("You", 900, 4000)), Message("BallHit", Hit("You", 900)), // on the wall, then an aerial
+    Message("UpdateState", Update(1, 2, 1, replay: true)), Message("BallHit", Hit("You", 900)), "{\"Event\":\"Odd\",\"Data\":7}",
+    Message("UpdateState", Update(1, 3, 1), asText: false), Message("MatchEnded", """{"MatchGuid":"A","WinnerTeamNum":1}"""), Message("UpdateState", Update(2, 4, 1)),
+    Message("UpdateState", Update(2, 4, 1)), Message("MatchDestroyed", """{"MatchGuid":"A"}"""));
+Check(online is [{ Won: true, For: 2, Against: 1, Size: 1 } one] && one.Me == new Tally(2, 4, 2, 1, 1) && one.Others == new Tally(1, 4, 1, 1, 0),
+      "an online match is saved once, with its last numbers, aerials and pop-ups, and without what happens in replays");
+Check(Followed(Message("UpdateState", Update(1, 1, 0)), Message("MatchEnded", """{"MatchGuid":"","WinnerTeamNum":1}"""), Message("UpdateState", Update(1, 1, 0))).Count == 0
+      && Followed(Message("UpdateState", Update(1, 1, 0)), Message("MatchEnded", """{"MatchGuid":"A","WinnerTeamNum":-1}""")).Count == 0,
+      "matches against bots and ones with no result aren't counted");
+List<Played> five = [.. Enumerable.Repeat(new Played(DateTime.Today, 2, true, 3, 1, new(1, 3, 2, 1, 0), new(3, 9, 6, 6, 3)), 5)];
+Check(Coach.WeakSkill(five, ["Shooting", "Aerials", "Defence"]) == "Aerials" && Coach.WeakSkill(five, ["Pop-ups", "Aerials"]) == "Pop-ups"
+      && Coach.WeakSkill(five, ["Defence"]) == null && Coach.WeakSkill([.. five.Take(4)], ["Aerials"]) == null,
+      "the coach picks the goal furthest behind the other players, once there are 5 matches");
+Check(System.Text.Json.JsonSerializer.Deserialize<Played>(System.Text.Json.JsonSerializer.Serialize(five[0])) == five[0], "a match reads back as it was saved");
+Check(Coach.PlayerId("Log: Command line: -AUTH_TYPE=x -epicuserid=abcdef1234 -epiclocale=en") == "abcdef1234" && Coach.PlayerId("nothing") == null && Coach.PlayerId(null) == null,
+      "your player id comes from the game's log");
+Check(Coach.IsOn("Port=49123\r\nPacketSendRate=10\r\n") && !Coach.IsOn("; PacketSendRate=10\nPacketSendRate=0") && !Coach.IsOn(null), "the Stats API is on only with a send rate");
+
 Bakkes.Folder = Path.Combine(temp, "bakkesmod");
 Check(!Bakkes.Installed && Bakkes.TkoRuns().Count == 0 && !Bakkes.Send(["load_freeplay"]).Result, "no BakkesMod: not installed, no runs, nothing sent");
 Directory.CreateDirectory(Path.Combine(Bakkes.Folder, "cfg"));

@@ -54,6 +54,7 @@ public partial class ShotTrainerPage : UserControl
     void Show()
     {
         ShowPractice(); // needs BakkesMod, not the trainer
+        ShowCoach();
         if (!Training.Installed)
         {
             (State.Text, StateDot.Fill) = ($"The shot trainer isn't in {Training.Folder}.", Paint("Muted"));
@@ -193,11 +194,12 @@ public partial class ShotTrainerPage : UserControl
     {
         if (StatsTab == null) return; // the first tab is checked while the page loads
         var tab = sender == ClipsTabButton ? ClipsTab : sender == StatsTabButton ? StatsTab : sender == LibraryTabButton ? LibraryTab
-            : sender == PracticeTabButton ? PracticeTab : TrainingTab;
-        foreach (var t in new[] { PracticeTab, TrainingTab, LibraryTab, ClipsTab, StatsTab }) t.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
+            : sender == PracticeTabButton ? PracticeTab : sender == CoachTabButton ? CoachTab : TrainingTab;
+        foreach (var t in new[] { PracticeTab, CoachTab, TrainingTab, LibraryTab, ClipsTab, StatsTab }) t.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
         if (tab == ClipsTab) ShowClips();
         else LetGo();
         if (tab == PracticeTab && !sample) ShowPractice();
+        if (tab == CoachTab && !sample) ShowCoach();
         if (tab == StatsTab && !sample) ShowStats();
         if (tab == LibraryTab && !sample) ShowLibrary();
     }

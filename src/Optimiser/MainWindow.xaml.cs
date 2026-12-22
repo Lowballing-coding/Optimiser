@@ -1309,6 +1309,8 @@ public partial class MainWindow : Window
         await Save("Shot Trainer running");
         ShotTrainer.ShowPracticeSample();
         await Save("Shot Trainer practice");
+        ShotTrainer.ShowCoachSample();
+        await Save("Shot Trainer coach");
         ShotTrainer.ShowLibrarySample();
         await Save("Shot Trainer library");
         ShotTrainer.ShowClipsSample();

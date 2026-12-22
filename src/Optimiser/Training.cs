@@ -333,6 +333,7 @@ public static class Training
     {
         if (!Path.GetFileName(exe).Equals("RocketLeague.exe", StringComparison.OrdinalIgnoreCase)) return;
         lock (games) games.Add(pid);
+        _ = Coach.Watch();
         OpenShift();
         if (Settings.Get(WithGameSetting, false) && Installed && !Running && !Leaving && !Bakkes.Active) Start();
     }

@@ -21,7 +21,7 @@ public static class Bakkes
     public static bool HasPlugin(string dll) => File.Exists(Path.Combine(Folder, "plugins", dll + ".dll"));
 
     // A file BakkesMod or the game may have open, or null.
-    static string? ReadShared(string path)
+    public static string? ReadShared(string path)
     {
         try
         {

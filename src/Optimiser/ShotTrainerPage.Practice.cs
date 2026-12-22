@@ -25,6 +25,7 @@ public partial class ShotTrainerPage
     void SetUpPractice()
     {
         practice.Tick += (_, _) => OnPracticeTick();
+        Coach.Changed += () => Dispatcher.InvokeAsync(() => { if (IsVisible && !sample) { ShowPractice(); ShowCoach(); } });
         foreach (var minutes in new[] { 15, 30, 45, 60 })
             MinutesPicker.Children.Add(Pick("Minutes", $"{minutes} min", minutes, () => { Settings.SetText(MinutesSetting, $"{minutes}"); ShowPractice(); }));
         foreach (var skill in Drills.Skills.Where(s => Drills.Packs.Any(p => p.Skill == s)))
@@ -58,18 +59,19 @@ public partial class ShotTrainerPage
 
     void ShowPractice() => ShowPractice(Bakkes.Installed, Bakkes.HasPlugin("TKOAirRollPractice"), Bakkes.TkoRuns(),
         Bakkes.Maps(Training.EpicInstall()?["dir"]?.ToString(), Path.GetDirectoryName(Training.ShiftExe)!),
-        Drills.WeakSkill(Training.PerShot(Training.Attempts(), Training.Shots)),
+        Coach.WeakSkill(Coach.Matches(), Goals), Drills.WeakSkill(Training.PerShot(Training.Attempts(), Training.Shots)),
         Drills.Week(Settings.GetList(Drills.LogSetting), DateTime.Today), (int)Training.Number(Training.Load(), "player_level", 2));
 
-    void ShowPractice(bool installed, bool tko, List<TkoRun> runs, List<Drill> maps, string? weak, Dictionary<string, int> week, int level)
+    void ShowPractice(bool installed, bool tko, List<TkoRun> runs, List<Drill> maps, string? weakOnline, string? weakBot, Dictionary<string, int> week, int level)
     {
         foreach (RadioButton pick in MinutesPicker.Children) pick.IsChecked = (int)pick.Tag == Minutes;
         foreach (RadioButton pick in TkoPicker.Children) pick.IsChecked = (int)pick.Tag == TkoLevel;
         foreach (System.Windows.Controls.Primitives.ToggleButton chip in GoalList.Children) chip.IsChecked = Goals.Contains((string)chip.Tag);
         MinutesPicker.IsEnabled = GoalList.IsEnabled = step < 0;
+        var weak = weakOnline ?? weakBot; // real matches say more than the bot does
         if (step < 0) plan = Drills.Plan(Minutes, level, tko ? Bakkes.Tko(TkoLevel) : null, Goals, weak, week, DateTime.Today);
         PlanNote.Text = $"Made for {Training.Levels[Math.Clamp(level, 1, 4)]} from your goals below, starting with "
-            + (weak != null && Goals.Contains(weak) ? $"{weak.ToLowerInvariant()}, which you miss most against the bot." : "the ones you've practised least this week.");
+            + (weak != null && Goals.Contains(weak) ? $"{weak.ToLowerInvariant()}, {(weakOnline != null ? "where you're furthest behind in your online matches" : "which you miss most against the bot")}." : "the ones you've practised least this week.");
         WeekText.Text = week.Count == 0 ? "Nothing practised here in the last 7 days."
             : $"Last 7 days: {week.Values.Sum()} min.   " + string.Join("   ·   ", week.OrderByDescending(w => w.Value).Select(w => $"{w.Key} {w.Value}"));
         ShowPlan();
@@ -269,6 +271,37 @@ public partial class ShotTrainerPage
         ShowPacks();
     }
 
+    void ShowCoach() => ShowCoach(Coach.Matches());
+
+    void ShowCoach(List<Played> matches)
+    {
+        (NoMatches.Visibility, CoachView.Visibility) = matches.Count == 0 ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible);
+        NoMatches.Text = "No matches yet. Play online as usual with Optimiser running, and each match you finish is added here. It listens to Rocket League's own Stats API, which works with anti-cheat on."
+            + (sample || Coach.SwitchedOn ? "" : $"\n\nThe Stats API is off at the moment. To switch it on, close the game, set PacketSendRate=10 in {Coach.SettingsFile} and open the game again.");
+        var recent = matches.TakeLast(Coach.Recent).ToList();
+        var won = recent.Count(m => m.Won);
+        CoachTitle.Text = recent.Count == 1 ? "Your last match" : $"Your last {recent.Count} matches";
+        RecordText.Text = $"{won} won, {recent.Count - won} lost";
+        var rows = Coach.Compare(recent, Goals);
+        Advice.Text = recent.Count < Coach.Enough ? $"{Coach.Enough - recent.Count} more to go before there's enough to say what to work on."
+            : rows.FirstOrDefault(r => r.Weakest) is { } weak ? $"Work on {weak.Skill.ToLowerInvariant()} first: of your goals, it's where you're furthest behind the players you meet."
+            : "You're level with or ahead of the players you meet on all your goals. Pick a new one on the Practice tab, or go up a level.";
+        CoachRows.ItemsSource = rows;
+        MatchList.ItemsSource = matches.TakeLast(10).Reverse().ToList();
+    }
+
+    void OnPractise(object sender, RoutedEventArgs e) => PracticeTabButton.IsChecked = true;
+
+    // The Coach tab with made-up matches.
+    public void ShowCoachSample()
+    {
+        sample = true;
+        CoachTabButton.IsChecked = true;
+        var at = new DateTime(2026, 12, 20, 19, 0, 0);
+        ShowCoach([.. Enumerable.Range(0, 14).Select(i => new Played(at.AddMinutes(i * 8), 2, i % 5 < 3, i % 5 < 3 ? 3 : 1, 2,
+            new(i % 3, 2 + i % 3, 1 + i % 2, 1 + i % 3, i % 4 == 0 ? 1 : 0), new(4, 9, 5, 7, 3)))]);
+    }
+
     // For the CI snapshot, which has no game: the second step of a session.
     public void ShowPracticeSample()
     {
@@ -278,7 +311,7 @@ public partial class ShotTrainerPage
         step = 1;
         ShowPractice(true, true, [new(DateTime.Today, "Medium", 47.8, 7), new(DateTime.Today, "Medium", 61, 11)],
             [.. new[] { "LethIceRings", "LethNeonHeightsRings", "DaciaSpringElectricChallenge" }.Select(m => new Drill(Bakkes.MapName(m), "Custom maps", 0, ""))],
-            "Pop-ups", new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 2);
+            "Pop-ups", null, new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 2);
         Say($"{plan[1].Drill.Name}: 7 min left, then {plan[2].Drill.Name}.", "Good");
     }
 }

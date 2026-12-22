@@ -93,12 +93,13 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="0,0,14,28">
       <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
-                 Text="Practice runs drills in the game through BakkesMod. Bot shots gives you shots with Necto, a real AI bot, defending and challenging you." />
+                 Text="Practice runs drills in the game through BakkesMod. Coach learns from your online matches what to practise. Bot shots gives you shots with Necto, a real AI bot, defending and challenging you." />
 
       <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,20,0,0">
         <StackPanel Orientation="Horizontal">
           <RadioButton x:Name="PracticeTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Practice"
                        IsChecked="True" Checked="OnTab" />
+          <RadioButton x:Name="CoachTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Coach" Checked="OnTab" />
           <RadioButton x:Name="TrainingTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Bot shots" Checked="OnTab" />
           <RadioButton x:Name="LibraryTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Library" Checked="OnTab" />
           <RadioButton x:Name="ClipsTabButton" Style="{StaticResource Segment}" GroupName="TrainerTabs" Content="Clips" Checked="OnTab" />
@@ -551,6 +552,50 @@
             </StackPanel>
           </Border>
         </Grid>
+      </StackPanel>
+
+      <StackPanel x:Name="CoachTab" Visibility="Collapsed">
+        <TextBlock x:Name="NoMatches" Style="{StaticResource MutedText}" FontSize="13" Margin="0,20,0,0" MaxWidth="720" HorizontalAlignment="Left" />
+        <StackPanel x:Name="CoachView">
+          <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+            <StackPanel>
+              <TextBlock x:Name="CoachTitle" Style="{StaticResource PanelTitle}" />
+              <TextBlock x:Name="RecordText" FontSize="22" FontWeight="SemiBold" />
+              <TextBlock x:Name="Advice" Margin="0,8,0,18" TextWrapping="Wrap" />
+              <ItemsControl x:Name="CoachRows">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,10">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
+                      <TextBlock DockPanel.Dock="Right" Text="Work on this" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,16,0"
+                                 Visibility="{Binding Weakest, Converter={StaticResource Vis}}" />
+                      <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Style="{StaticResource AccentButton}" Content="Practise for this" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnPractise"
+                      ToolTip="Opens Practice, with a session that starts with what to work on" />
+              <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,16,0,0" TextWrapping="Wrap"
+                         Text="Others is the average of everyone else in the same matches, so they're around your rank. Aerials are touches well off the ground, away from the walls." />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+            <StackPanel>
+              <TextBlock Text="Latest matches" Style="{StaticResource PanelTitle}" />
+              <ItemsControl x:Name="MatchList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,10">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
+                      <TextBlock Text="{Binding Result}" FontWeight="SemiBold" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </StackPanel>
 
       <StackPanel x:Name="StatsTab" Visibility="Collapsed">
