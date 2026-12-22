@@ -17,6 +17,8 @@ public partial class ShotTrainerPage
     Drill? drilling;          // the drill in the game now
     DateTime since;          // when it started
     CancellationTokenSource? starting;
+    (string Title, string Note) practiceTitle = ("Practice", "Drills in the game, through BakkesMod."); // the top of the page on this tab
+    readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     int Minutes => int.TryParse(Settings.GetText(MinutesSetting), out var m) ? m : 30;
     static string[] Goals => Settings.GetList(Drills.GoalsSetting) is { Length: > 0 } picked ? picked : Drills.FirstGoals;
@@ -25,6 +27,7 @@ public partial class ShotTrainerPage
     void SetUpPractice()
     {
         practice.Tick += (_, _) => OnPracticeTick();
+        clock.Tick += (_, _) => ShowClock();
         Coach.Changed += () => Dispatcher.InvokeAsync(() => { if (IsVisible && !sample) { ShowPractice(); ShowCoach(); } });
         foreach (var minutes in new[] { 15, 30, 45, 60 })
             MinutesPicker.Children.Add(Pick("Minutes", $"{minutes} min", minutes, () => { Settings.SetText(MinutesSetting, $"{minutes}"); ShowPractice(); }));
@@ -70,10 +73,12 @@ public partial class ShotTrainerPage
         MinutesPicker.IsEnabled = GoalList.IsEnabled = step < 0;
         var weak = weakOnline ?? weakBot; // real matches say more than the bot does
         if (step < 0) plan = Drills.Plan(Minutes, level, tko ? Bakkes.Tko(TkoLevel) : null, Goals, weak, week, DateTime.Today);
-        PlanNote.Text = $"Made for {Training.Levels[Math.Clamp(level, 1, 4)]} from your goals below, starting with "
-            + (weak != null && Goals.Contains(weak) ? $"{weak.ToLowerInvariant()}, {(weakOnline != null ? "where you're furthest behind in your online matches" : "which you miss most against the bot")}." : "the ones you've practised least this week.");
+        var first = weak != null && Goals.Contains(weak);
+        practiceTitle = (first ? $"Work on {weak!.ToLowerInvariant()} first" : "Practice", $"Drills in the game, made for {Training.Levels[Math.Clamp(level, 1, 4)]}, starting with "
+            + (!first ? "the goals you've practised least this week." : weakOnline != null ? "where you're furthest behind in your online matches." : "what you miss most against the bot."));
+        if (PracticeTabButton.IsChecked == true) (TabTitle.Text, TabNote.Text) = practiceTitle;
         WeekText.Text = week.Count == 0 ? "Nothing practised here in the last 7 days."
-            : $"Last 7 days: {week.Values.Sum()} min.   " + string.Join("   ·   ", week.OrderByDescending(w => w.Value).Select(w => $"{w.Key} {w.Value}"));
+            : $"{week.Values.Sum()} min in the last 7 days: " + string.Join(", ", week.OrderByDescending(w => w.Value).Select(w => $"{w.Key.ToLowerInvariant()} {w.Value}")) + ".";
         ShowPlan();
 
         if (!installed && drilling == null) Say("BakkesMod isn't installed. Get it from bakkesmod.com to use this tab.", "Warn");
@@ -89,29 +94,49 @@ public partial class ShotTrainerPage
         NoMaps.Visibility = maps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    // The drill that's on, or the plan's first one, with the plan down the side.
     void ShowPlan()
     {
+        var now = drilling ?? plan.ElementAtOrDefault(Math.Max(step, 0))?.Drill;
+        DrillTitle.Text = now == null ? "Pick a goal to get a plan" : drilling == null && step < 0 ? $"First up: {now.Name}" : now.Name;
+        DrillAbout.Text = now?.About ?? "";
+        Pitch.Skill = now?.Skill ?? "";
+        ShowClock();
+
+        PlanTitle.Text = $"Today's plan, {plan.Sum(p => p.Minutes)} minutes";
         PlanList.Children.Clear();
         for (var i = 0; i < plan.Count; i++)
         {
             var (drill, minutes) = plan[i];
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12), Opacity = i < step ? 0.45 : 1 };
-            var time = new TextBlock { Text = $"{minutes} min", Style = (Style)FindResource("MutedText"), VerticalAlignment = VerticalAlignment.Center };
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
+            var time = new TextBlock { Text = $"{minutes} min", Style = (Style)FindResource("MutedText"), Margin = new Thickness(12, 3, 0, 0) };
             DockPanel.SetDock(time, Dock.Right);
             row.Children.Add(time);
-            row.Children.Add(new TextBlock
+            var mark = new TextBlock { Text = i < step ? "\uE73E" : $"{i + 1}", FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            if (i < step) mark.FontFamily = (System.Windows.Media.FontFamily)FindResource("Icons");
+            mark.Foreground = Paint(i == step ? "Ink" : i < step ? "Good" : "Muted");
+            row.Children.Add(new Border
             {
-                Text = $"{i + 1}", Width = 26, FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Paint(i == step ? "Accent" : "Muted"),
+                Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top,
+                BorderBrush = Paint(i == step ? "Accent" : i < step ? "Good" : "Edge"), Background = i == step ? Paint("Accent") : null, Child = mark,
             });
-            var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = drill.Name, FontWeight = FontWeights.SemiBold, Foreground = Paint(i == step ? "Accent" : "Text") });
-            text.Children.Add(new TextBlock { Text = $"{drill.Skill}   ·   {drill.About}", Style = (Style)FindResource("MutedText"), FontSize = 12.5, Margin = new Thickness(0, 2, 12, 0) });
+            var text = new StackPanel { Margin = new Thickness(0, 3, 0, 0) };
+            text.Children.Add(new TextBlock { Text = drill.Name, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = i < step ? "Done" : drill.Skill, Style = (Style)FindResource("MutedText"), FontSize = 13, Margin = new Thickness(0, 2, 0, 0) });
             row.Children.Add(text);
             PlanList.Children.Add(row);
         }
         SessionButton.Content = step < 0 ? "Start session" : "Stop session";
         SkipButton.Visibility = step < 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // Time left in a session's drill, time so far in one started by itself, or how long the first one will be.
+    void ShowClock()
+    {
+        if (sample) return;
+        var gone = drilling == null ? TimeSpan.Zero : DateTime.Now - since;
+        var left = plan.ElementAtOrDefault(Math.Max(step, 0)) is { } now && (step >= 0 || drilling == null) ? TimeSpan.FromMinutes(now.Minutes) - gone : gone;
+        Clock.Text = FpsChart.Time((int)Math.Max(0, left.TotalSeconds));
     }
 
     void ShowPacks(int? at = null)
@@ -156,7 +181,7 @@ public partial class ShotTrainerPage
         if (drill.About != "")
             body.Children.Add(new TextBlock { Text = drill.About, Style = (Style)FindResource("MutedText"), FontSize = 12.5, Margin = new Thickness(0, 6, 0, 0) });
         if (drill.Code != null)
-            body.Children.Add(new TextBlock { Text = drill.By == "" ? drill.Code : $"{drill.By}   ·   {drill.Code}", Style = (Style)FindResource("MutedText"), FontSize = 11.5, Margin = new Thickness(0, 10, 0, 0) });
+            body.Children.Add(new TextBlock { Text = drill.By == "" ? drill.Code : $"{drill.By}, {drill.Code}", Style = (Style)FindResource("MutedText"), FontSize = 11.5, Margin = new Thickness(0, 10, 0, 0) });
         var card = new Button { Style = (Style)FindResource("ShotCard"), Content = body };
         if (drill.Level == level && level > 0) card.BorderBrush = Paint("Accent");
         AutomationProperties.SetName(card, $"Play {drill.Name}");
@@ -189,6 +214,8 @@ public partial class ShotTrainerPage
         }
         (drilling, since) = (drill, DateTime.Now);
         practice.Start();
+        clock.Start();
+        ShowPlan();
         OnPracticeTick();
     }
 
@@ -196,6 +223,7 @@ public partial class ShotTrainerPage
     void Finish()
     {
         practice.Stop();
+        clock.Stop();
         if (drilling == null) return;
         var minutes = (int)Math.Round(Math.Min(60, (DateTime.Now - since).TotalMinutes));
         Settings.SetList(Drills.LogSetting, Drills.Logged(Settings.GetList(Drills.LogSetting), DateTime.Today, drilling.Skill, minutes));
@@ -312,6 +340,7 @@ public partial class ShotTrainerPage
         ShowPractice(true, true, [new(DateTime.Today, "Medium", 47.8, 7), new(DateTime.Today, "Medium", 61, 11)],
             [.. new[] { "LethIceRings", "LethNeonHeightsRings", "DaciaSpringElectricChallenge" }.Select(m => new Drill(Bakkes.MapName(m), "Custom maps", 0, ""))],
             "Pop-ups", null, new() { ["Shooting"] = 20, ["Car control"] = 15, ["Aerials"] = 10 }, 2);
+        Clock.Text = "6:42";
         Say($"{plan[1].Drill.Name}: 7 min left, then {plan[2].Drill.Name}.", "Good");
     }
 }

@@ -36,66 +36,70 @@
     </Style>
   </UserControl.Resources>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="0,0,14,28">
-      <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="32,0,32,20">
+      <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}" Text="RGB" />
+      <TextBlock Style="{StaticResource PageSub}"
                  Text="Every RGB app on this PC in one place. Pick a colour and Optimiser shows it on everything it can control, and keeps it there while it runs. Open an app to change its own effects." />
-
-      <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
-        <StackPanel>
-          <TextBlock Text="One colour everywhere" Style="{StaticResource PanelTitle}" />
-          <WrapPanel x:Name="Swatches" />
-          <local:LightsPreview x:Name="Preview" Margin="0,14,0,8" MaxWidth="900" HorizontalAlignment="Left" Visibility="Collapsed"
-                               AutomationProperties.Name="Live preview of the laptop's keyboard, its light bar and the Redragon keyboard" />
-          <Border Height="1" Background="{StaticResource Line}" Margin="0,10,0,16" />
-          <DockPanel>
-            <Button x:Name="HandBack" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="20,0,0,0"
-                    Content="Hand back to each app" Click="OnHandBack"
-                    ToolTip="Stop setting a colour, so each app goes back to its own lighting" />
-            <Ellipse x:Name="SummaryDot" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"
-                     Stroke="{StaticResource Line}" />
-            <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" />
-          </DockPanel>
-        </StackPanel>
-      </Border>
-
-      <Border x:Name="DirectPanel" Style="{StaticResource Panel}" Margin="0,12,0,0" Visibility="Collapsed">
-        <DockPanel>
-          <CheckBox x:Name="DirectSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnDirect"
-                    AutomationProperties.Name="Light the laptop without SteelSeries GG" />
-          <StackPanel>
-            <TextBlock Text="Light the laptop without SteelSeries GG" FontWeight="SemiBold" FontSize="15" />
-            <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
-                       Text="When GG is closed, Optimiser lights the laptop's keyboard and light bar itself. It never sends the effect messages that can damage them, checks every message first and stops if one is refused. While GG is open, GG does it as before, and the rainbow sweep only changes colour in step. After Hand back they keep the last colour until GG opens. Closing GG also closes its Sonar audio." />
-          </StackPanel>
-        </DockPanel>
-      </Border>
-
-      <TextBlock Text="Your RGB apps" Style="{StaticResource GroupTitle}" />
-      <TextBlock x:Name="Note" Style="{StaticResource MutedText}" Margin="2,0,0,0" Text="Looking for RGB apps…" />
-      <ItemsControl x:Name="AppList">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,10">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="24,0,0,0"
-                        VerticalAlignment="Center" Content="{Binding OpenText}" Click="OnOpen"
-                        Visibility="{Binding CanOpen, Converter={StaticResource Vis}}" />
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding App.Name}" FontWeight="SemiBold" FontSize="15" />
-                    <Border Style="{StaticResource Badge}">
-                      <TextBlock Text="{Binding Badge}" Foreground="{Binding BadgeBrush}" />
-                    </Border>
-                  </StackPanel>
-                  <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0"
-                             MaxWidth="720" HorizontalAlignment="Left" LineHeight="19" />
-                </StackPanel>
-              </DockPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
     </StackPanel>
-  </ScrollViewer>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="32,0,32,28">
+        <Border Style="{StaticResource Panel}">
+          <StackPanel>
+            <TextBlock Text="One colour everywhere" Style="{StaticResource PanelTitle}" />
+            <WrapPanel x:Name="Swatches" />
+            <local:LightsPreview x:Name="Preview" Margin="0,14,0,8" MaxWidth="900" HorizontalAlignment="Left" Visibility="Collapsed"
+                                 AutomationProperties.Name="Live preview of the laptop's keyboard, its light bar and the Redragon keyboard" />
+            <Border Height="1" Background="{StaticResource Line}" Margin="0,10,0,16" />
+            <DockPanel>
+              <Button x:Name="HandBack" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="20,0,0,0"
+                      Content="Hand back to each app" Click="OnHandBack"
+                      ToolTip="Stop setting a colour, so each app goes back to its own lighting" />
+              <Ellipse x:Name="SummaryDot" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"
+                       Stroke="{StaticResource Line}" />
+              <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="DirectPanel" Style="{StaticResource Panel}" Visibility="Collapsed">
+          <DockPanel>
+            <CheckBox x:Name="DirectSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnDirect"
+                      AutomationProperties.Name="Light the laptop without SteelSeries GG" />
+            <StackPanel>
+              <TextBlock Text="Light the laptop without SteelSeries GG" FontWeight="SemiBold" FontSize="15" />
+              <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
+                         Text="When GG is closed, Optimiser lights the laptop's keyboard and light bar itself. It never sends the effect messages that can damage them, checks every message first and stops if one is refused. While GG is open, GG does it as before, and the rainbow sweep only changes colour in step. After Hand back they keep the last colour until GG opens. Closing GG also closes its Sonar audio." />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <TextBlock Text="Your RGB apps" Style="{StaticResource GroupTitle}" />
+        <TextBlock x:Name="Note" Style="{StaticResource MutedText}" Margin="2,0,0,0" Text="Looking for RGB apps…" />
+        <ItemsControl x:Name="AppList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Panel}" Padding="0,16">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="24,0,0,0"
+                          VerticalAlignment="Center" Content="{Binding OpenText}" Click="OnOpen"
+                          Visibility="{Binding CanOpen, Converter={StaticResource Vis}}" />
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding App.Name}" FontWeight="SemiBold" FontSize="15" />
+                      <Border Style="{StaticResource Badge}">
+                        <TextBlock Text="{Binding Badge}" Foreground="{Binding BadgeBrush}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0"
+                               MaxWidth="720" HorizontalAlignment="Left" LineHeight="19" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

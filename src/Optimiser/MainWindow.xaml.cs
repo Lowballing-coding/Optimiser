@@ -25,7 +25,20 @@ public record Row(Optimisation Item, bool On, bool CanSwitch, string? Note)
     public bool IsCheck => Item.TurnOn == null && Item.CountsToScore;
     public bool HasNote => Note != null;
     public string Status => On ? "Done" : "Not yet";
+    public string Line => Note ?? (Item.Short != "" ? Item.Short : Description);
+    public string Now => IsSwitch ? On ? CanSwitch ? "On" : "Already set in Windows" : "Off" : IsCheck ? Status : "Not known";
+    public string Restart => Item.NeedsRestart ? "Yes" : "No";
+    public string Scored => Item.CountsToScore ? "Yes" : "No, it's up to you";
+    public string Action => IsSwitch ? SwitchTip : ButtonText ?? "";
+    public bool CanAct => IsSwitch ? CanSwitch : HasButton;
+    public bool Picked { get; init; }
     public string SwitchTip => !CanSwitch ? "Already set this way in Windows" : On ? "Turn off and put back the original" : "Turn on";
+}
+
+// One group on the left of the Optimisations page.
+public record GroupRow(string Name, int On, int Total, bool Picked)
+{
+    public string Count => $"{On} of {Total}";
 }
 
 // One tweak's saved originals on the Backups page.
@@ -93,13 +106,13 @@ public class CleanRow(CleanupFind find)
 
 public partial class MainWindow : Window
 {
-    public const double SidebarOpen = 200; // sidebar width while hovered; 72 when closed
     const string PlacementSetting = "WindowPlacement";
     const string TileOrderSetting = "StatTileOrder";
-    bool busy, toldAboutTray;
+    bool busy, toldAboutTray, sample;
     readonly List<RadioButton> modeButtons = [];
     List<Row> rows = [];        // every optimisation on the Optimisations page, as last drawn
     List<SetRow> setRows = [];
+    string? group, pickedRow;   // what's picked on the Optimisations page, by name
     Stats? stats;
     readonly DispatcherTimer statsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly StatTile gpuTemp = new("GPU temperature", showTrend: true), gpuLoad = new("GPU load", showTrend: true),
@@ -167,6 +180,7 @@ public partial class MainWindow : Window
                 return Hardware.Detect();
             });
             ShowHardware(App.Hardware);
+            LaptopDrawing.ShowHardware(App.Hardware);
             Refresh();
             _ = ShowHealth();
         }
@@ -224,12 +238,71 @@ public partial class MainWindow : Window
         try
         {
             var items = await Task.Run(Health.Check);
-            HealthScore.Text = $"{Health.Score(items)}";
-            HealthList.ItemsSource = items.Select(i => new HealthRow(i)).ToList();
+            ShowHealth(items);
         }
-        catch (Exception ex) { HealthScore.Text = "–"; HealthList.ItemsSource = new[] { new HealthRow(new("Couldn't check", 0, 0, ex.Message)) }; }
+        catch (Exception ex) { (HealthScore.Text, HealthNote.Text) = ("–", "Couldn't check"); HealthList.ItemsSource = new[] { new HealthRow(new("Couldn't check", 0, 0, ex.Message)) }; }
         WeekList.ItemsSource = Report.ThisWeek();
+        var since = DateTime.Now.AddDays(-7);
+        ShowWeek(Fps.Trend().Count(t => t.Start > since), Optimiser.Heat.Spikes().Count(s => s.At > since));
     }
+
+    void ShowHealth(List<HealthItem> items)
+    {
+        HealthScore.Text = $"{Health.Score(items)} of 100";
+        HealthNote.Text = items.MaxBy(i => i.Max - i.Points) is { } worst && worst.Points < worst.Max ? $"Look at: {worst.Name}" : "Nothing to fix";
+        HealthList.ItemsSource = items.Select(i => new HealthRow(i)).ToList();
+    }
+
+    void ShowWeek(int games, int spikes)
+    {
+        WeekFigure.Text = games switch { 0 => "No games yet", 1 => "1 session", _ => $"{games} sessions" };
+        WeekNote.Text = spikes switch { 0 => "No heat spikes", 1 => "1 heat spike", _ => $"{spikes} heat spikes" };
+    }
+
+    // The figures along the bottom of Home. Each opens the part of the page it's from.
+    void OnGlance(object sender, RoutedEventArgs e)
+    {
+        var part = (FrameworkElement)FindName((string)((Button)sender).Tag);
+        Home.ScrollToVerticalOffset(part.TranslatePoint(new(0, -8), (UIElement)Home.Content).Y);
+        if (part == CleanPart && CleanList.ItemsSource == null && ScanButton.IsEnabled) OnScanCleanup(sender, e);
+    }
+
+    void OnShowStats(object sender, RoutedEventArgs e) => StatsNav.IsChecked = true;
+    void OnShowGames(object sender, RoutedEventArgs e) => GamesNav.IsChecked = true;
+    void OnShowOptimisations(object sender, RoutedEventArgs e) => OptimisationsNav.IsChecked = true;
+
+    // The top line of Home, and the one under it.
+    public static (string Title, string Under) Summary(bool boostOff, bool superBattery, int left)
+    {
+        var more = left == 0 ? "" : $"{left} recommendation{(left == 1 ? "" : "s")} left that can make games run faster.";
+        if (boostOff && superBattery) return ("Ready to play, with two things holding it back", "The CPU's turbo boost is off and the laptop is in Super Battery, so games run slower.");
+        if (boostOff) return ("Ready to play, with one thing holding it back", "The CPU's turbo boost is off, so games run slower.");
+        if (superBattery) return ("Ready to play, with one thing holding it back", "The laptop is in Super Battery, its lowest power mode, so games run slower.");
+        return left == 0 ? ("Ready to play", "Everything Optimiser recommends for this PC is on.") : ("Ready to play, and could be faster", more);
+    }
+
+    async void ShowSummary()
+    {
+        if (sample) return;
+        var left = rows.Count(r => r.Item.CountsToScore && !r.On);
+        // Extreme Performance while gaming leaves Super Battery by itself when a game starts.
+        var (boostOff, battery) = await Task.Run(() => (QuietProfile.BoostOff(),
+            Msi.Known && !Optimiser.Settings.Get(Fans.GamingSetting, false) && Msi.Current() is { Mode: LaptopMode.SuperBattery }));
+        ShowSummary(boostOff, battery, left);
+    }
+
+    void ShowSummary(bool boostOff, bool superBattery, int left)
+    {
+        (Headline.Text, Subline.Text) = Summary(boostOff, superBattery, left);
+        FullSpeedButton.Visibility = boostOff || superBattery ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    async void OnFullSpeed(object sender, RoutedEventArgs e) =>
+        await Change("Restoring full speed…", () =>
+        {
+            if (QuietProfile.BoostOff()) QuietProfile.BoostOn();
+            if (Msi.Known && Msi.Current() is { Mode: LaptopMode.SuperBattery }) Fans.UseMode(LaptopMode.Balanced);
+        }, "Full speed is back. The fans may get louder in games.");
 
     async void OnScanCleanup(object sender, RoutedEventArgs e)
     {
@@ -239,10 +312,14 @@ public partial class MainWindow : Window
         var rows = finds.Select(f => new CleanRow(f)).ToList();
         CleanList.ItemsSource = rows;
         var total = finds.Sum(f => f.Bytes);
+        ShowCleanable(total);
         CleanText.Text = total == 0 ? "Nothing to clean up." : $"Found {Cleanup.Size(total)}. Turn off anything you want to keep, then press Delete.";
         CleanButton.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
         ScanButton.IsEnabled = true;
     }
+
+    void ShowCleanable(long bytes) =>
+        (CleanFigure.Text, CleanNote.Text) = bytes == 0 ? ("All clean", "Nothing to delete") : (Cleanup.Size(bytes), "See what can go");
 
     async void OnClean(object sender, RoutedEventArgs e)
     {
@@ -255,6 +332,7 @@ public partial class MainWindow : Window
         CleanList.ItemsSource = null;
         CleanButton.Visibility = Visibility.Collapsed;
         ScanButton.IsEnabled = CleanButton.IsEnabled = true;
+        (CleanFigure.Text, CleanNote.Text) = ("All clean", $"Freed {Cleanup.Size(freed)}");
         CleanText.Text = $"Freed {Cleanup.Size(freed)}. Files that were in use were left alone.";
         _ = ShowHealth();
     }
@@ -310,11 +388,8 @@ public partial class MainWindow : Window
         var scored = rows.Where(r => r.Item.CountsToScore).ToList();
         var score = scored.Count == 0 ? 100 : 100 * scored.Count(r => r.On) / scored.Count;
         var left = scored.Where(r => !r.On).ToList();
-        Headline.Text = $"{score}% optimised";
-        Subline.Text = left.Count == 0
-            ? "Everything Optimiser recommends for this PC is on."
-            : $"{left.Count} recommendation{(left.Count == 1 ? "" : "s")} left that can make games run faster.";
-        DrawScore(score / 100.0);
+        ScoreText.Text = $"{score}% optimised";
+        ShowSummary();
 
         var notices = new List<string>();
         List<string> restart;
@@ -325,16 +400,12 @@ public partial class MainWindow : Window
         Notice.Text = string.Join("\n", notices);
         Notice.Visibility = notices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        Recommended.ItemsSource = left;
+        Recommended.ItemsSource = left.Take(3).ToList(); // what fits beside the drawing
         AllDone.Visibility = left.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyAllButton.Visibility = left.Any(r => r.IsSwitch) ? Visibility.Visible : Visibility.Collapsed;
-
-        Groups.Children.Clear();
-        foreach (var group in rows.GroupBy(r => r.Item.Group))
-        {
-            Groups.Children.Add(new TextBlock { Text = group.Key, Style = (Style)FindResource("GroupTitle") });
-            Groups.Children.Add(new ItemsControl { ItemsSource = group.ToList(), ItemTemplate = (DataTemplate)FindResource("RowCard") });
-        }
+        SeeAllButton.Visibility = left.Count > 3 ? Visibility.Visible : Visibility.Collapsed;
+        SeeAllButton.Content = $"See all {left.Count}";
+        ShowOptimisations();
         ShowGames(); // the background switch changes what the Games page says
     }
 
@@ -351,16 +422,42 @@ public partial class MainWindow : Window
         return new Row(o, on, o.TurnOn != null && !alreadyInWindows, note);
     }
 
-    // Draws the orange part of the gauge: 270 degrees around, starting bottom-left, for a full score.
-    void DrawScore(double fraction)
+    // The groups on the left, the picked group's rows in the middle and the picked row's details on the right.
+    void ShowOptimisations()
     {
-        const double cx = 74, cy = 74, r = 67, start = 135;
-        if (fraction <= 0) { ScoreArc.Data = null; return; }
-        Point At(double degrees) => new(cx + r * Math.Cos(degrees * Math.PI / 180), cy + r * Math.Sin(degrees * Math.PI / 180));
-        var sweep = 270 * Math.Min(fraction, 1);
-        var figure = new PathFigure { StartPoint = At(start), IsClosed = false };
-        figure.Segments.Add(new ArcSegment(At(start + sweep), new Size(r, r), 0, sweep > 180, SweepDirection.Clockwise, true));
-        ScoreArc.Data = new PathGeometry([figure]);
+        var groups = rows.GroupBy(r => r.Item.Group).ToList();
+        if (groups.Count == 0) return;
+        var shown = groups.FirstOrDefault(g => g.Key == group) ?? groups[0];
+        var detail = shown.FirstOrDefault(r => r.Name == pickedRow) ?? shown.First();
+        (group, pickedRow) = (shown.Key, detail.Name);
+        OptimisationsTitle.Text = $"{rows.Count(r => r.On)} of {rows.Count} optimisations on";
+        GroupList.ItemsSource = groups.Select(g => new GroupRow(g.Key, g.Count(r => r.On), g.Count(), g == shown)).ToList();
+        OptimisationList.ItemsSource = shown.Select(r => r with { Picked = r == detail }).ToList();
+        Details.DataContext = detail;
+    }
+
+    void OnGroup(object sender, RoutedEventArgs e)
+    {
+        (group, pickedRow) = (((GroupRow)((FrameworkElement)sender).DataContext).Name, null);
+        ShowOptimisations();
+        OptimisationScroll.ScrollToHome();
+    }
+
+    // Also when the row's own switch is pressed, whose click comes up through the row.
+    void OnPickRow(object sender, RoutedEventArgs e)
+    {
+        var button = (RadioButton)sender;
+        button.IsChecked = true;
+        var row = (Row)button.DataContext;
+        pickedRow = row.Name;
+        Details.DataContext = row;
+    }
+
+    async void OnDetailsButton(object sender, RoutedEventArgs e)
+    {
+        var row = (Row)Details.DataContext;
+        if (row.IsSwitch) await Switch(row.Item, !row.On);
+        else OnRowButton(sender, e);
     }
 
     // Runs a change off the UI thread (restore points and services can take a while), then redraws.
@@ -402,8 +499,12 @@ public partial class MainWindow : Window
     async void OnRowSwitch(object sender, RoutedEventArgs e)
     {
         var box = (CheckBox)sender;
-        var o = ((Row)box.DataContext).Item;
-        if (box.IsChecked == true) await Change($"Turning on {o.Name}…", () => Flip(o, true), $"Turned on {o.Name}.");
+        await Switch(((Row)box.DataContext).Item, box.IsChecked == true);
+    }
+
+    async Task Switch(Optimisation o, bool on)
+    {
+        if (on) await Change($"Turning on {o.Name}…", () => Flip(o, true), $"Turned on {o.Name}.");
         else await Change($"Turning off {o.Name}…", () => Flip(o, false),
             $"Turned off {o.Name}{(o.UsesBackup ? " and put back the original setting" : "")}.");
     }
@@ -485,19 +586,18 @@ public partial class MainWindow : Window
         await Change($"Deleting {set.Name}…", () => Sets.Delete(set.Name), $"Deleted {set.Name}. Its optimisations stay as they are.");
     }
 
-    RadioButton[] NavButtons => [.. Nav.Children.OfType<RadioButton>(), SettingsNav];
+    RadioButton[] NavButtons => [.. Nav.Children.OfType<RadioButton>(), BackupsNav, SettingsNav];
 
     void OnNav(object sender, RoutedEventArgs e)
     {
-        var page = (string)((RadioButton)sender).Tag;
-        PageTitle.Text = page;
-        page = page.Replace(" ", ""); // the page's x:Name
+        var page = ((string)((RadioButton)sender).Tag).Replace(" ", ""); // the page's x:Name
         foreach (FrameworkElement p in Pages.Children)
         {
             p.Visibility = p.Name == page ? Visibility.Visible : Visibility.Collapsed;
             if (p.Name == page && SystemParameters.ClientAreaAnimation)
                 p.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
         }
+        if (page == "Home" && IsLoaded && App.Hardware != null) ShowSummary(); // the mode may have changed on the Laptop page
         ShowStats();
     }
 
@@ -518,7 +618,7 @@ public partial class MainWindow : Window
     void ShowStats()
     {
         var onScreen = Stats.Visibility == Visibility.Visible && IsVisible && WindowState != WindowState.Minimized;
-        Network.ForPage = onScreen;
+        Network.ForPage = onScreen || Home.IsVisible && WindowState != WindowState.Minimized; // the drawing on Home shows the ping
         if (!onScreen) return;
         if (stats == null)
         {
@@ -642,9 +742,23 @@ public partial class MainWindow : Window
         var history = Fps.History();
         var rows = history.Select((s, i) => new SessionRow(s, history.Skip(i + 1).FirstOrDefault(b => b.Game == s.Game))).ToList();
         SessionList.ItemsSource = rows;
+        ShowLastGame(history.FirstOrDefault());
         Sessions.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         picked = null;
         if (Stats.Visibility == Visibility.Visible) ShowFps(Fps.Now());
+    }
+
+    // The first figure along the bottom of Home.
+    void ShowLastGame(FpsSession? s)
+    {
+        if (s == null) return;
+        LastGame.Text = $"Last game, {s.Game}";
+        LastFps.Text = $"{FrameStats.Show(s.Average)} FPS";
+        LastNote.Text = $"1% low {FrameStats.Show(s.Low1)}, played {SessionRow.Duration(s.Seconds)}";
+        // The whole session in 70 points, each the slowest second of its share, so a drop still shows.
+        var line = s.Chart.Chunk(Math.Max(1, (int)Math.Ceiling(s.Chart.Length / 70.0))).Select(c => c.Min()).ToArray();
+        var (low, high) = line.Length > 1 ? (line.Min(), line.Max()) : (0, 0);
+        LastLine.Points = [.. line.Length > 1 ? line.Select((v, i) => new Point(70.0 * i / (line.Length - 1), 29 - 28.0 * (v - low) / Math.Max(1, high - low))) : []];
     }
 
     // Picking a past session shows it in the chart; picking it again goes back to the live or latest one.
@@ -889,26 +1003,23 @@ public partial class MainWindow : Window
         if (App.GamesScanned) (App.GameList.Count > 0 ? GameCount : NoGames).Visibility = Visibility.Visible;
 
         var watching = App.GameList.Count switch { 0 => "No games found yet.", 1 => "Watching 1 game.", var n => $"Watching {n} games." };
-        var (status, hint, dot) =
-            App.WatcherError is { } error ? ("Can't watch for games", $"Windows wouldn't report programs starting: {error}", Paint("Warn"))
-            : mode == ProfileMode.Off ? ("Gaming profile off", "It won't switch on for games. Choose Automatic to have it switch on while a game runs.", Paint("Muted"))
-            : mode == ProfileMode.On ? ("Gaming profile on", "You switched it on, so it stays on until you choose Automatic or Off.", Paint("Good"))
-            : running.Count > 0 ? ("Gaming profile on", $"{string.Join(", ", running)} {(running.Count == 1 ? "is" : "are")} running.", Paint("Good"))
-            : !App.GamesScanned ? ("Looking for games", "Checking your game libraries.", Paint("Muted"))
-            : AutoStart.IsOn() ? ("Waiting for a game", $"{watching} Optimiser runs in the tray, so this works with the window closed too.", Paint("Muted"))
+        var (status, hint) =
+            App.WatcherError is { } error ? ("Can't watch for games", $"Windows wouldn't report programs starting: {error}")
+            : mode == ProfileMode.Off ? ("Gaming profile off", "It won't switch on for games. Choose Automatic to have it switch on while a game runs.")
+            : mode == ProfileMode.On ? ("Gaming profile on", "You switched it on, so it stays on until you choose Automatic or Off.")
+            : running.Count > 0 ? ("Gaming profile on", $"{string.Join(", ", running)} {(running.Count == 1 ? "is" : "are")} running.")
+            : !App.GamesScanned ? ("Looking for games", "Checking your game libraries.")
+            : AutoStart.IsOn() ? ("Waiting for a game", $"{watching} Optimiser runs in the tray, so this works with the window closed too.")
             : ("Waiting for a game", $"{watching} This only works while Optimiser is open. Turn on \"Run in the background and start "
-                                   + "with Windows\" on the Optimisations page so it keeps working after you close the window.", Paint("Warn"));
+                                   + "with Windows\" on the Optimisations page so it keeps working after you close the window.");
         GameStatus.Text = DashGameStatus.Text = status;
         GameHint.Text = DashGameHint.Text = hint;
-        GameDot.Fill = DashGameDot.Fill = dot;
     }
 
-    void OnShowGames(object sender, RoutedEventArgs e) => ((RadioButton)Nav.Children[2]).IsChecked = true;
-
-    // One Automatic / On / Off picker; the dashboard and Settings each get one, kept in step by ShowGames.
+    // One Automatic / On / Off picker; Games and Settings each get one, kept in step by ShowGames.
     FrameworkElement ModePicker()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var row = new UniformGrid { Rows = 1 };
         var group = $"Mode{modeButtons.Count}";
         foreach (var (mode, tip) in new[] { (ProfileMode.Automatic, "On while a game is running"),
                                              (ProfileMode.On, "On now, until you switch it back"),
@@ -945,8 +1056,6 @@ public partial class MainWindow : Window
             on ? $"The gaming profile switches on while {game.Name} runs." : $"The gaming profile no longer switches on for {game.Name}.");
         await App.ScanGames(); // hands the watcher the new list
     }
-
-    Brush Paint(string name) => (Brush)FindResource(name);
 
     async void OnScanGames(object sender, RoutedEventArgs e)
     {
@@ -988,7 +1097,9 @@ public partial class MainWindow : Window
             .Reverse()
             .ToList();
         NoChanges.Visibility = changes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        UndoAllButton.IsEnabled = changes.Count > 0;
+        UndoAllButton.IsEnabled = UndoEverything.IsEnabled = changes.Count > 0;
+        var tweaks = changes.Select(c => c.Tweak).Distinct().Count();
+        BackupsTitle.Text = tweaks switch { 0 => "Nothing changed yet", 1 => "1 change you can undo", _ => $"{tweaks} changes you can undo" };
     }
 
     // Undo goes through each tweak's own "off", so side effects like restarting a service happen too.
@@ -1219,8 +1330,12 @@ public partial class MainWindow : Window
             png.Save(file);
         }
         if (Taskbar.GetId(new WindowInteropHelper(this).Handle) != Taskbar.AppId) Environment.Exit(3); // CI fails the run
-        HealthScore.Text = "72";
-        HealthList.ItemsSource = Health.Items(91, new DateTime(2026, 6, 3), 12, 61, 951, 0, true, new DateTime(2026, 11, 25), ramSticks: 1, ramSlots: 2).Select(i => new HealthRow(i)).ToList();
+        sample = true;
+        LaptopDrawing.ShowSample();
+        ShowSummary(true, true, 3);
+        ShowWeek(6, 0);
+        ShowCleanable(3_103_784_960);
+        ShowHealth(Health.Items(91, new DateTime(2026, 6, 3), 12, 61, 951, 0, true, new DateTime(2026, 11, 25), ramSticks: 1, ramSlots: 2));
         CleanList.ItemsSource = new List<CleanRow>
         {
             new(new(Cleanup.Spots()[0], [.. Enumerable.Repeat("x", 1843)], 2_684_354_560)),
@@ -1229,22 +1344,25 @@ public partial class MainWindow : Window
         };
         (CleanText.Text, CleanButton.Visibility) = ("Found 2.9 GB. Turn off anything you want to keep, then press Delete.", Visibility.Visible);
         WeekList.ItemsSource = new[] { "Hottest: 96 °C on Monday. 3 heat spikes logged on the Heat page.", "Call of Duty: 141 FPS average over 4 sessions, +6% on the week before.", "Changed: Quiet profile, Game Mode." };
+        int[] chart = [.. Enumerable.Range(0, 540).Select(i => (int)(128 + 14 * Math.Sin(i / 23.0) - (i % 97 == 40 ? 48 : 0)))];
+        var played = new FpsSession("Cyberpunk 2077", new DateTime(2026, 10, 12, 21, 14, 0), 4320, 127.6, 158, 84.2, 61.5, true, chart, 8);
+        ShowLastGame(played);
         foreach (var nav in NavButtons)
         {
             nav.IsChecked = true;
             await Save((string)nav.Tag);
         }
         ((RadioButton)Nav.Children[0]).IsChecked = true;
-        Dashboard.ScrollToEnd();
-        await Save("Dashboard further down");
-        Dashboard.ScrollToHome();
+        Home.ScrollToEnd();
+        await Save("Home further down");
+        Home.ScrollToHome();
         ShowUpdate(new Release(new Version(1, 0, 99), "", 0, null, "Settings page with update checks\nRemembers where you left the window"));
         await Save("Settings with an update");
         UpdateText.Text = "Downloading Optimiser 1.0.99…";
         ShowProgress(42);
         await Save("Settings installing an update");
         ShowProgress(null);
-        ((RadioButton)Nav.Children[2]).IsChecked = true;
+        GamesNav.IsChecked = true;
         GameList.ItemsSource = new[]
         {
             new GameRow(new Game("Cyberpunk 2077", @"D:\SteamLibrary\steamapps\common\Cyberpunk 2077", "Steam"), true, true),
@@ -1253,12 +1371,10 @@ public partial class MainWindow : Window
         GameCount.Text = "2 games";
         GameCount.Visibility = Visibility.Visible;
         NoGames.Visibility = Visibility.Collapsed;
-        (GameStatus.Text, GameHint.Text, GameDot.Fill) = ("Gaming profile on", "Cyberpunk 2077 is running.", Paint("Good"));
+        (GameStatus.Text, GameHint.Text) = ("Gaming profile on", "Cyberpunk 2077 is running.");
         await Save("Games with a list");
         statsTimer.Stop(); // keeps the made-up session below on screen
-        ((RadioButton)Nav.Children[3]).IsChecked = true;
-        int[] chart = [.. Enumerable.Range(0, 540).Select(i => (int)(128 + 14 * Math.Sin(i / 23.0) - (i % 97 == 40 ? 48 : 0)))];
-        var played = new FpsSession("Cyberpunk 2077", new DateTime(2026, 10, 12, 21, 14, 0), 4320, 127.6, 158, 84.2, 61.5, true, chart, 8);
+        StatsNav.IsChecked = true;
         var before = played with { Start = new(2026, 10, 11, 20, 2, 0), Seconds = 2700, Average = 112.3, Low1 = 71.0, Profile = false };
         SessionList.ItemsSource = new List<SessionRow> { new(played, before), new(before, null) };
         Sessions.Visibility = Visibility.Visible;
@@ -1272,9 +1388,9 @@ public partial class MainWindow : Window
         UpdateLayout(); // the chart needs its width before it can draw the hover
         FpsChart.Hover(0.62);
         await Save("Stats with a game");
-        Stats.ScrollToEnd();
+        StatsScroll.ScrollToEnd();
         await Save("Stats further down");
-        Stats.ScrollToHome();
+        StatsScroll.ScrollToHome();
         var overlay = Overlay.Sample();
         overlay.Show();
         await Task.Delay(250);
@@ -1286,9 +1402,9 @@ public partial class MainWindow : Window
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         SavePicture(overlay, "Overlay styles");
         overlay.Close();
-        ((RadioButton)Nav.Children[1]).IsChecked = true;
-        var sample = SetCandidates.ToList();
-        SetList.ItemsSource = new[] { new SetRow("Gaming", sample), new SetRow("Everyday", [.. sample.Take(2)]) };
+        OptimisationsNav.IsChecked = true;
+        var some = SetCandidates.ToList();
+        SetList.ItemsSource = new[] { new SetRow("Gaming", some), new SetRow("Everyday", [.. some.Take(2)]) };
         await Save("Optimisations with sets");
         Heat.ShowSample();
         HeatNav.IsChecked = true;
@@ -1317,8 +1433,6 @@ public partial class MainWindow : Window
         await Save("Shot Trainer clips");
         ShotTrainer.ShowStatsSample();
         await Save("Shot Trainer stats");
-        Sidebar.Width = SidebarOpen; // as it looks while hovered
-        await Save("Sidebar");
         App.Quit();
     }
 

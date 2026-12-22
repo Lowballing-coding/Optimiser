@@ -7,15 +7,19 @@ namespace Optimiser;
 public partial class LaptopPage : UserControl
 {
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(600) }; // a dragged slider is written once it stops
-    bool sample, busy, showing;
+    readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(600) }; // a dragged point is written once it stops
+    bool sample, busy;
     FanCurve curve = Fans.Msis;
 
     public LaptopPage()
     {
         InitializeComponent();
-        AddPoints(CpuPoints, "CPU fan", Fans.Temps.Cpu, Fans.Msis.Cpu[5], (i, v) => curve = curve with { Cpu = Fans.Drag(curve.Cpu, i, v) });
-        AddPoints(GpuPoints, "GPU fan", Fans.Temps.Gpu, Fans.Msis.Gpu[5], (i, v) => curve = curve with { Gpu = Fans.Drag(curve.Gpu, i, v) });
+        Graph.Dragged += c =>
+        {
+            curve = c;
+            settle.Stop();
+            settle.Start();
+        };
         settle.Tick += (_, _) => { settle.Stop(); SaveCurve(); };
         timer.Tick += (_, _) => Read();
         IsVisibleChanged += async (_, _) =>
@@ -36,43 +40,7 @@ public partial class LaptopPage : UserControl
         };
     }
 
-    // A slider for each temperature after 0 °C, where the fans are always off.
-    void AddPoints(StackPanel panel, string fan, int[] temps, int lowestAtTop, Action<int, int> drag)
-    {
-        for (var i = 1; i < temps.Length; i++)
-        {
-            var point = i;
-            var slider = new Slider { Style = (Style)FindResource("Range"), Margin = new(12, 0, 12, 0), Maximum = 100, TickFrequency = 1, SmallChange = 1, LargeChange = 5 };
-            System.Windows.Automation.AutomationProperties.SetName(slider, $"{fan} speed at {temps[i]} °C");
-            var label = new TextBlock { Text = $"{temps[i]} °C", Width = 44, VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("MutedText"), FontSize = 13 };
-            var value = new TextBlock { Width = 40, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, FontSize = 13 };
-            slider.ValueChanged += (_, _) =>
-            {
-                if (showing) return;
-                drag(point, Math.Max((int)slider.Value, point == temps.Length - 1 ? lowestAtTop : 0));
-                ShowCurve(curve); // which also moves a slider back up to the lowest it can go
-                settle.Stop();
-                settle.Start();
-            };
-            DockPanel.SetDock(label, Dock.Left);
-            DockPanel.SetDock(value, Dock.Right);
-            panel.Children.Add(new DockPanel { Margin = new(0, 10, 0, 0), Children = { label, value, slider } });
-        }
-    }
-
-    void ShowCurve(FanCurve c)
-    {
-        curve = c;
-        showing = true;
-        foreach (var (panel, speeds) in new[] { (CpuPoints, c.Cpu), (GpuPoints, c.Gpu) })
-            for (var i = 1; i < speeds.Length; i++)
-            {
-                var row = ((DockPanel)panel.Children[i]).Children;
-                ((TextBlock)row[1]).Text = $"{speeds[i]}%";
-                ((Slider)row[2]).Value = speeds[i];
-            }
-        showing = false;
-    }
+    void ShowCurve(FanCurve c) => Graph.Show(curve = c);
 
     async void Read()
     {
@@ -85,17 +53,19 @@ public partial class LaptopPage : UserControl
     {
         var buttons = Modes.Children.Cast<RadioButton>().ToList(); // in LaptopMode's order
         for (var i = 0; i < buttons.Count; i++) buttons[i].IsChecked = now is { } n && (int)n.Mode == i;
-        About.Text = now is { } m ? (string)buttons[(int)m.Mode].Tag + (m.Curve ? " A fan curve is running the fans." : m.Mode == LaptopMode.Silent ? "" : " The fans are automatic.")
-            : "The laptop is on a mix of settings that isn't one of MSI's modes. Pick one to set it.";
+        ModeTitle.Text = now is { } m ? (string)buttons[(int)m.Mode].Content + (m.Curve ? ", on your own fan curve" : "") : "A mix that isn't one of MSI's modes";
+        About.Text = now is { } on ? $"{buttons[(int)on.Mode].Tag}. {buttons[(int)on.Mode].ToolTip}".Trim() + (on.Curve || on.Mode == LaptopMode.Silent ? "" : " The fans are automatic.")
+            : "Pick a mode to set it.";
         CurveSwitch.IsChecked = now is { Curve: true };
         BoostSwitch.IsChecked = boost == true;
-        Readings.Text = string.Join("   ", new[]
-        {
-            cpu is { } c ? $"CPU {c} °C" : null,
-            gpu is > 0 and var g ? $"GPU {g} °C" : null, // 0 is no reading
-            fans is { Length: 2 } ? $"Fans {fans[0]:N0} and {fans[1]:N0} RPM" : null,
-        }.OfType<string>());
+        Graph.Cpu = cpu;
+        (CpuFan.Rpm, GpuFan.Rpm) = fans is [var a, var b] ? (a, b) : (0, 0);
+        (CpuRpm.Text, GpuRpm.Text) = fans is [var x, var y] ? (Speed(x), Speed(y)) : ("–", "–");
+        CpuHeat.Text = cpu is { } c ? $"CPU at {c} °C" : "";
+        GpuHeat.Text = gpu is > 0 and var g ? $"GPU at {g} °C" : gpu == 0 ? "GPU asleep" : "";
     }
+
+    static string Speed(int rpm) => rpm == 0 ? "Stopped" : $"{rpm:N0} RPM";
 
     // Changes something on the laptop, then shows what the laptop says, not what was asked for.
     async void Change(Action change)

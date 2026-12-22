@@ -2,92 +2,54 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Optimiser"
-        Title="Optimiser" Width="1180" Height="760" MinWidth="960" MinHeight="620"
+        Title="Optimiser" Width="1280" Height="800" MinWidth="1120" MinHeight="640"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
-        FontFamily="{StaticResource Ui}" FontSize="14" UseLayoutRounding="True"
+        FontFamily="{StaticResource Ui}" FontSize="14" UseLayoutRounding="True" Typography.NumeralAlignment="Tabular"
         Icon="Assets/optimiser.ico">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
+    <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
                   UseAeroCaptionButtons="False" />
   </WindowChrome.WindowChrome>
 
   <Window.Resources>
-    <Style x:Key="Sidebar" TargetType="Border">
-      <Setter Property="Width" Value="72" />
-      <Setter Property="HorizontalAlignment" Value="Left" />
-      <Setter Property="Panel.ZIndex" Value="1" />
-      <Setter Property="Background" Value="{StaticResource Rail}" />
-      <Setter Property="Effect">
-        <Setter.Value>
-          <DropShadowEffect BlurRadius="28" ShadowDepth="0" Color="Black" Opacity="0" />
-        </Setter.Value>
-      </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Trigger.EnterActions>
-            <BeginStoryboard>
-              <Storyboard>
-                <DoubleAnimation Storyboard.TargetProperty="Width" To="{x:Static local:MainWindow.SidebarOpen}" Duration="0:0:0.2">
-                  <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" To="0.5" Duration="0:0:0.2" />
-              </Storyboard>
-            </BeginStoryboard>
-          </Trigger.EnterActions>
-          <Trigger.ExitActions>
-            <BeginStoryboard>
-              <Storyboard>
-                <DoubleAnimation Storyboard.TargetProperty="Width" To="72" Duration="0:0:0.18">
-                  <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" To="0" Duration="0:0:0.18" />
-              </Storyboard>
-            </BeginStoryboard>
-          </Trigger.ExitActions>
-        </Trigger>
-      </Style.Triggers>
+    <!-- A numbered FPS figure: label over a big number -->
+    <Style x:Key="FpsLabel" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Cursor" Value="Help" />
+    </Style>
+    <Style x:Key="FpsNumber" TargetType="TextBlock" BasedOn="{StaticResource Figure}">
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="Margin" Value="0,4,0,0" />
     </Style>
 
-    <!-- One row in Recent sessions: picking it shows that session in the chart -->
-    <Style x:Key="SessionRow" TargetType="RadioButton">
-      <Setter Property="GroupName" Value="Sessions" />
+    <!-- One of the four figures along the bottom of Home, which opens the part of the page (or the page) it's from -->
+    <Style x:Key="Glance" TargetType="Button">
       <Setter Property="Foreground" Value="{StaticResource Text}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-      <Setter Property="AutomationProperties.Name" Value="{Binding Summary}" />
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Box" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="10,8">
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="0,1,1,0" Padding="22,16,18,16">
               <ContentPresenter />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Bg}" />
+                <Setter TargetName="Box" Property="Background" Value="#14FFFFFF" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Line}" />
-              </Trigger>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Line}" />
-                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}" />
+                <Setter TargetName="Box" Property="Background" Value="{StaticResource Surface}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-
-    <!-- A numbered FPS figure: label over a big number -->
-    <Style x:Key="FpsLabel" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+    <Style x:Key="GlanceNote" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Cursor" Value="Help" />
-    </Style>
-    <Style x:Key="FpsNumber" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="28" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,4,0,0" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
     <!-- Text box with a hint shown while it's empty (the hint goes in Tag) -->
@@ -100,8 +62,8 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="Box" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}" BorderThickness="1"
-                    CornerRadius="6" Padding="8,7">
+            <Border x:Name="Box" Background="{StaticResource Recess}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    CornerRadius="6" Padding="8,9">
               <Grid>
                 <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{StaticResource Muted}" Margin="2,0,0,0"
                            Visibility="Collapsed" IsHitTestVisible="False" />
@@ -126,7 +88,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,14,0" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{StaticResource Accent}" />
+      <Setter Property="Foreground" Value="{StaticResource Warn}" />
       <Style.Triggers>
         <DataTrigger Binding="{Binding On}" Value="True">
           <Setter Property="Foreground" Value="{StaticResource Good}" />
@@ -134,7 +96,7 @@
       </Style.Triggers>
     </Style>
 
-    <!-- The right-hand controls shared by both row layouts -->
+    <!-- The right-hand controls on the Settings page -->
     <DataTemplate x:Key="RowControls">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="{Binding Status}" Style="{StaticResource CheckStatus}"
@@ -147,9 +109,9 @@
       </StackPanel>
     </DataTemplate>
 
-    <!-- Full card on the Optimisations page -->
+    <!-- A setting in full, with its description -->
     <DataTemplate x:Key="RowCard">
-      <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,10">
+      <Border Style="{StaticResource Panel}" Padding="0,16">
         <DockPanel>
           <ContentPresenter DockPanel.Dock="Right" Margin="24,0,0,0" Content="{Binding}" ContentTemplate="{StaticResource RowControls}" />
           <StackPanel>
@@ -167,32 +129,27 @@
     </DataTemplate>
 
     <!-- One optimisation set on the Optimisations page -->
-    <DataTemplate x:Key="SetCard">
-      <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,10">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
-            <Button Content="Delete" Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="0,0,16,0" Click="OnDeleteSet"
-                    AutomationProperties.Name="{Binding Name, StringFormat=Delete {0}}" />
-            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding On, Mode=OneWay}" Click="OnSetSwitch"
-                      ToolTip="Turn everything in this set on or off" AutomationProperties.Name="{Binding Name}" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
-            <TextBlock Text="{Binding Summary}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0"
-                       MaxWidth="720" HorizontalAlignment="Left" LineHeight="19" />
-          </StackPanel>
-        </DockPanel>
-      </Border>
+    <DataTemplate x:Key="SetLine">
+      <DockPanel Margin="13,0,13,4" ToolTip="{Binding Summary}">
+        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding On, Mode=OneWay}" Click="OnSetSwitch"
+                  AutomationProperties.Name="{Binding Name}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Caption}" Width="32" Height="32" Margin="0,0,6,0" FontSize="13" Content="&#xE74D;" Click="OnDeleteSet"
+                ToolTip="{Binding Name, StringFormat=Delete {0}}" AutomationProperties.Name="{Binding Name, StringFormat=Delete {0}}" />
+        <TextBlock Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
     </DataTemplate>
 
-    <!-- Compact line in the dashboard's recommendations -->
+    <!-- One optimisation in a list: its name, a few words and a switch, or whether it's done -->
     <DataTemplate x:Key="RowLine">
-      <DockPanel Margin="0,0,0,16">
-        <ContentPresenter DockPanel.Dock="Right" Margin="20,0,0,0" Content="{Binding}" ContentTemplate="{StaticResource RowControls}" />
+      <DockPanel ToolTip="{Binding Description}" ToolTipService.InitialShowDelay="900">
+        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="14,0,0,0" IsChecked="{Binding On, Mode=OneWay}" IsEnabled="{Binding CanSwitch}"
+                  ToolTip="{Binding SwitchTip}" Click="OnRowSwitch" AutomationProperties.Name="{Binding Name}"
+                  Visibility="{Binding IsSwitch, Converter={StaticResource Vis}}" />
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Style="{StaticResource CheckStatus}" Margin="14,0,0,0"
+                   Visibility="{Binding IsCheck, Converter={StaticResource Vis}}" />
         <StackPanel>
-          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,3,0,0"
-                     TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+          <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ItemsControl}}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Line}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,0" />
         </StackPanel>
       </DockPanel>
     </DataTemplate>
@@ -200,129 +157,155 @@
 
   <Grid x:Name="Root">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="72" />
+      <ColumnDefinition Width="204" />
       <ColumnDefinition />
     </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
-      <RowDefinition Height="48" />
+      <RowDefinition Height="40" />
       <RowDefinition />
     </Grid.RowDefinitions>
 
-    <!-- Sidebar: icons only, and slides open over the page on hover to show each page's name. The outer border
-         casts the shadow and the inner one clips, so the shadow isn't clipped away. -->
-    <Border x:Name="Sidebar" Grid.RowSpan="2" Grid.ColumnSpan="2" Style="{StaticResource Sidebar}"
-            WindowChrome.IsHitTestVisibleInChrome="True">
-      <Border ClipToBounds="True">
-        <DockPanel Width="{x:Static local:MainWindow.SidebarOpen}" HorizontalAlignment="Left">
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="30" Margin="21,10,0,18">
-            <Image Source="Assets/optimiser.ico" Width="30" Height="30" />
-            <TextBlock Text="Optimiser" Margin="21,0,0,0" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-          </StackPanel>
-          <RadioButton x:Name="SettingsNav" DockPanel.Dock="Bottom" Margin="0,0,0,10" Style="{StaticResource Nav}"
-                       Tag="Settings" Checked="OnNav">
-            <Grid>
+    <Border Grid.RowSpan="2" Background="{StaticResource Rail}">
+      <DockPanel Margin="12,14">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="34" Margin="9,0,0,20">
+          <Image Source="Assets/optimiser.ico" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality" />
+          <TextBlock Text="Optimiser" Margin="11,0,0,0" FontFamily="{StaticResource Display}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+          <RadioButton x:Name="BackupsNav" Style="{StaticResource Nav}" Content="&#xE81C;" Tag="Backups" Checked="OnNav" />
+          <RadioButton x:Name="SettingsNav" Style="{StaticResource Nav}" Tag="Settings" Checked="OnNav">
+            <Grid HorizontalAlignment="Left">
               <TextBlock Text="&#xE713;" />
               <!-- An update is ready -->
               <Ellipse x:Name="UpdateDot" Width="8" Height="8" Margin="0,-1,-3,0" HorizontalAlignment="Right"
                        VerticalAlignment="Top" Fill="{StaticResource Accent}" Visibility="Collapsed" />
             </Grid>
           </RadioButton>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel x:Name="Nav">
-            <RadioButton Style="{StaticResource Nav}" Content="&#xE80F;" Tag="Dashboard" Checked="OnNav" />
-            <RadioButton Style="{StaticResource Nav}" Content="&#xE945;" Tag="Optimisations" Checked="OnNav" />
-            <RadioButton Style="{StaticResource Nav}" Content="&#xE7FC;" Tag="Games" Checked="OnNav" />
-            <RadioButton Style="{StaticResource Nav}" Content="&#xE9D9;" Tag="Stats" Checked="OnNav" />
-            <RadioButton x:Name="HeatNav" Style="{StaticResource Nav}" Content="&#xE9CA;" Tag="Heat" Checked="OnNav" />
-            <RadioButton x:Name="LaptopNav" Style="{StaticResource Nav}" Content="&#xE7F8;" Tag="Laptop" Checked="OnNav" />
-            <RadioButton Style="{StaticResource Nav}" Content="&#xE81C;" Tag="Backups" Checked="OnNav" />
-            <RadioButton x:Name="RgbNav" Style="{StaticResource Nav}" Content="&#xE790;" Tag="RGB" Checked="OnNav" />
+            <RadioButton Style="{StaticResource Nav}" Content="&#xE80F;" Tag="Home" Checked="OnNav" />
+            <RadioButton x:Name="OptimisationsNav" Style="{StaticResource Nav}" Margin="0,18,0,2" Content="&#xE945;" Tag="Optimisations" Checked="OnNav" />
+            <RadioButton x:Name="GamesNav" Style="{StaticResource Nav}" Content="&#xE7FC;" Tag="Games" Checked="OnNav" />
             <RadioButton x:Name="OverclockNav" Style="{StaticResource Nav}" Content="&#xE950;" Tag="Overclock" Checked="OnNav" />
+            <RadioButton x:Name="LaptopNav" Style="{StaticResource Nav}" Margin="0,18,0,2" Content="&#xE7F8;" Tag="Laptop" Checked="OnNav" />
+            <RadioButton x:Name="HeatNav" Style="{StaticResource Nav}" Content="&#xE9CA;" Tag="Heat" Checked="OnNav" />
+            <RadioButton x:Name="RgbNav" Style="{StaticResource Nav}" Content="&#xE790;" Tag="RGB" Checked="OnNav" />
+            <RadioButton x:Name="StatsNav" Style="{StaticResource Nav}" Margin="0,18,0,2" Content="&#xE9D9;" Tag="Stats" Checked="OnNav" />
             <RadioButton x:Name="TrainerNav" Style="{StaticResource Nav}" Content="&#xE768;" Tag="Shot Trainer" Checked="OnNav" />
           </StackPanel>
-        </DockPanel>
-      </Border>
+        </ScrollViewer>
+      </DockPanel>
     </Border>
 
-    <!-- Title bar: page name and status on the left, window buttons on the right; the rest drags the window -->
+    <!-- Title bar: what Optimiser is doing on the left, window buttons on the right; the rest drags the window -->
     <DockPanel Grid.Column="1">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
         <Button Style="{StaticResource Caption}" Content="&#xE921;" ToolTip="Minimise" Click="OnMinimise" />
         <Button x:Name="MaxButton" Style="{StaticResource Caption}" Content="&#xE922;" ToolTip="Maximise" Click="OnMaximise" />
         <Button Style="{StaticResource CloseCaption}" Content="&#xE8BB;" ToolTip="Close" Click="OnClose" />
       </StackPanel>
-      <TextBlock x:Name="PageTitle" Margin="28,0,0,0" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"
-                 Foreground="{StaticResource Accent}" />
-      <TextBlock x:Name="StatusText" Margin="24,0,16,0" VerticalAlignment="Center" FontSize="13"
-                 Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+      <TextBlock x:Name="StatusText" Margin="32,0,16,0" VerticalAlignment="Center" FontSize="13"
+                 Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
                  ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
     </DockPanel>
 
-    <Grid x:Name="Pages" Grid.Row="1" Grid.Column="1" Margin="28,12,28,0">
+    <Grid x:Name="Pages" Grid.Row="1" Grid.Column="1">
 
-      <ScrollViewer x:Name="Dashboard" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,0,28">
-          <StackPanel Orientation="Horizontal" Margin="0,4,0,28">
-            <Grid Width="148" Height="148">
-              <Path Data="M 26.62,121.38 A 67,67 0 1 1 121.38,121.38" Stroke="{StaticResource Line}" StrokeThickness="14"
-                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-              <Path x:Name="ScoreArc" Stroke="{StaticResource Accent}" StrokeThickness="14"
-                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-              <TextBlock Text="&#xE945;" FontFamily="{StaticResource Icons}" FontSize="44" Foreground="{StaticResource Accent}"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Grid>
-            <StackPanel VerticalAlignment="Center" Margin="32,0,0,0">
-              <TextBlock x:Name="Headline" Text="Scanning your PC" FontSize="34" FontWeight="SemiBold" />
-              <TextBlock x:Name="Subline" Style="{StaticResource MutedText}" MaxWidth="560" Margin="0,8,0,0" FontSize="15" />
-              <TextBlock x:Name="Notice" Foreground="{StaticResource Accent}" TextWrapping="Wrap" MaxWidth="560" Margin="0,8,0,0"
-                         Visibility="Collapsed" />
-            </StackPanel>
-          </StackPanel>
+      <!-- Home fills the window with the laptop and four figures; what's behind the figures is further down -->
+      <ScrollViewer x:Name="Home" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <DockPanel Height="{Binding ViewportHeight, ElementName=Home}" MinHeight="580">
+            <DockPanel Style="{StaticResource Header}">
+              <Button x:Name="FullSpeedButton" DockPanel.Dock="Right" Style="{StaticResource MainButton}" Content="Restore full speed" Margin="32,0,0,0" VerticalAlignment="Bottom"
+                      Visibility="Collapsed" Click="OnFullSpeed" ToolTip="Switches the CPU's turbo boost on and takes the laptop out of Super Battery" />
+              <StackPanel>
+                <TextBlock x:Name="Headline" Style="{StaticResource PageTitle}" Text="Scanning your PC" />
+                <TextBlock x:Name="Subline" Style="{StaticResource PageSub}" />
+                <TextBlock x:Name="Notice" Foreground="{StaticResource Accent}" TextWrapping="Wrap" MaxWidth="780" HorizontalAlignment="Left" Margin="0,6,0,0"
+                           Visibility="Collapsed" />
+              </StackPanel>
+            </DockPanel>
 
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="3*" />
-              <ColumnDefinition Width="20" />
-              <ColumnDefinition Width="2*" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel>
-              <Border Style="{StaticResource Panel}">
+            <UniformGrid DockPanel.Dock="Bottom" Rows="1" Background="{StaticResource Rail}">
+              <Button Style="{StaticResource Glance}" Click="OnShowStats">
+                <DockPanel>
+                  <TextBlock x:Name="LastGame" DockPanel.Dock="Top" Style="{StaticResource GlanceNote}" Text="Last game" />
+                  <TextBlock x:Name="LastNote" DockPanel.Dock="Bottom" Style="{StaticResource GlanceNote}" Text="Play one and it shows here" />
+                  <Canvas DockPanel.Dock="Right" Width="70" Height="30" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <Polyline x:Name="LastLine" Stroke="{StaticResource Accent}" StrokeThickness="1.6" StrokeLineJoin="Round" />
+                  </Canvas>
+                  <TextBlock x:Name="LastFps" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="No FPS yet" />
+                </DockPanel>
+              </Button>
+              <Button Style="{StaticResource Glance}" Click="OnGlance" Tag="HealthPart">
                 <StackPanel>
-                  <TextBlock Text="Recommended for you" Style="{StaticResource PanelTitle}" />
-                  <ItemsControl x:Name="Recommended" ItemTemplate="{StaticResource RowLine}" />
-                  <TextBlock x:Name="AllDone" Style="{StaticResource MutedText}" Visibility="Collapsed" Margin="0,0,0,8"
-                             Text="Everything Optimiser recommends for this PC is on." />
-                  <Button x:Name="ApplyAllButton" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,4,0,0"
-                          Visibility="Collapsed"
-                          Content="Apply all recommended" Click="OnApplyAll" />
+                  <TextBlock Style="{StaticResource GlanceNote}" Text="PC health" />
+                  <TextBlock x:Name="HealthScore" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="Checking" />
+                  <TextBlock x:Name="HealthNote" Style="{StaticResource GlanceNote}" />
                 </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+              </Button>
+              <Button Style="{StaticResource Glance}" Click="OnGlance" Tag="CleanPart">
                 <StackPanel>
-                  <DockPanel Margin="0,0,0,14">
-                    <ContentControl x:Name="DashMode" DockPanel.Dock="Right" Focusable="False" />
-                    <TextBlock Text="Gaming profile" Style="{StaticResource PanelTitle}" Margin="0" VerticalAlignment="Center" />
+                  <TextBlock Style="{StaticResource GlanceNote}" Text="Disk cleanup" />
+                  <TextBlock x:Name="CleanFigure" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="Not checked" />
+                  <TextBlock x:Name="CleanNote" Style="{StaticResource GlanceNote}" Text="Look for files to delete" />
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource Glance}" Click="OnGlance" Tag="WeekPart">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource GlanceNote}" Text="This week" />
+                  <TextBlock x:Name="WeekFigure" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="No games yet" />
+                  <TextBlock x:Name="WeekNote" Style="{StaticResource GlanceNote}" />
+                </StackPanel>
+              </Button>
+            </UniformGrid>
+
+            <Grid Margin="32,0,32,24">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="284" />
+              </Grid.ColumnDefinitions>
+              <local:Cutaway x:Name="LaptopDrawing" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,28,0" />
+              <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,16">
+                    <TextBlock x:Name="ScoreText" DockPanel.Dock="Right" Style="{StaticResource MutedText}" FontSize="13" VerticalAlignment="Center" />
+                    <TextBlock Text="Recommended for you" FontSize="15" FontWeight="SemiBold" />
                   </DockPanel>
-                  <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="20,0,0,0"
-                            VerticalAlignment="Center" Content="Your games" Click="OnShowGames" />
-                    <Ellipse x:Name="DashGameDot" Width="8" Height="8" Margin="0,6,12,0" VerticalAlignment="Top" />
+                  <ItemsControl x:Name="Recommended">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RowLine}" Margin="0,0,0,16" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock x:Name="AllDone" Style="{StaticResource MutedText}" Visibility="Collapsed" Text="Everything Optimiser recommends for this PC is on." />
+                  <Button x:Name="ApplyAllButton" Style="{StaticResource SecondaryButton}" Margin="0,2,0,0" Visibility="Collapsed" Content="Apply all" Click="OnApplyAll" />
+                  <Button x:Name="SeeAllButton" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Visibility="Collapsed" Click="OnShowOptimisations" />
+
+                  <Border Style="{StaticResource Panel}" Margin="0,24,0,0" Padding="0,20,0,0">
                     <StackPanel>
-                      <TextBlock x:Name="DashGameStatus" FontWeight="SemiBold" />
-                      <TextBlock x:Name="DashGameHint" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,3,0,0" />
+                      <TextBlock Text="Gaming profile" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                      <ContentControl x:Name="DashMode" Focusable="False" HorizontalContentAlignment="Stretch" />
+                      <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"><Run x:Name="DashGameStatus" Foreground="{StaticResource Text}" FontWeight="SemiBold" />. <Run x:Name="DashGameHint" /></TextBlock>
+                      <Button Style="{StaticResource LinkButton}" Margin="0,10,0,0" Content="Your games" Click="OnShowGames" />
                     </StackPanel>
-                  </DockPanel>
+                  </Border>
                 </StackPanel>
-              </Border>
+              </ScrollViewer>
+            </Grid>
+          </DockPanel>
 
-              <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
-                <StackPanel>
-                  <DockPanel Margin="0,0,0,14">
-                    <TextBlock x:Name="HealthScore" DockPanel.Dock="Right" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
-                    <TextBlock Text="PC health" Style="{StaticResource PanelTitle}" Margin="0" VerticalAlignment="Center" />
-                  </DockPanel>
-                  <ItemsControl x:Name="HealthList">
+          <Grid Margin="32,30,32,28">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition Width="284" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,40,0">
+              <StackPanel x:Name="HealthPart">
+                <TextBlock Text="PC health" Style="{StaticResource PanelTitle}" />
+                <ItemsControl x:Name="HealthList">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <DockPanel Margin="0,0,0,10">
@@ -333,15 +316,13 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+              </StackPanel>
+              <Border x:Name="CleanPart" Style="{StaticResource Panel}" Margin="0,12,0,0">
                 <StackPanel>
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="20,0,0,0">
                       <Button x:Name="ScanButton" Style="{StaticResource SecondaryButton}" Padding="14,6" Content="Look for files" Click="OnScanCleanup" />
-                      <Button x:Name="CleanButton" Style="{StaticResource AccentButton}" Padding="14,6" Margin="10,0,0,0" Content="Delete" Click="OnClean"
+                      <Button x:Name="CleanButton" Style="{StaticResource MainButton}" Padding="14,6" Margin="10,0,0,0" Content="Delete" Click="OnClean"
                               Visibility="Collapsed" />
                     </StackPanel>
                     <StackPanel>
@@ -367,8 +348,7 @@
                   </ItemsControl>
                 </StackPanel>
               </Border>
-
-              <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+              <Border x:Name="WeekPart" Style="{StaticResource Panel}" Padding="0,22,0,0">
                 <StackPanel>
                   <TextBlock Text="This week" Style="{StaticResource PanelTitle}" />
                   <ItemsControl x:Name="WeekList">
@@ -381,78 +361,127 @@
                 </StackPanel>
               </Border>
             </StackPanel>
-
-            <Border Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
-              <StackPanel>
-                <TextBlock Text="Your PC" Style="{StaticResource PanelTitle}" />
-                <TextBlock x:Name="CpuName" TextWrapping="Wrap" />
-                <TextBlock x:Name="CpuCores" Style="{StaticResource MutedText}" FontSize="13" Margin="0,3,0,14" />
-                <TextBlock x:Name="GpuNames" TextWrapping="Wrap" LineHeight="21" />
-                <TextBlock x:Name="Ram" Margin="0,14,0,0" />
-                <TextBlock x:Name="Machine" TextWrapping="Wrap" Margin="0,14,0,0" />
-                <Border Height="1" Background="{StaticResource Line}" Margin="0,18,0,16" />
-                <TextBlock Text="Tuned for this PC" FontWeight="SemiBold" Margin="0,0,0,12" />
-                <StackPanel x:Name="Features" />
-              </StackPanel>
-            </Border>
+            <StackPanel Grid.Column="1">
+              <TextBlock Text="Your PC" Style="{StaticResource PanelTitle}" />
+              <TextBlock x:Name="CpuName" TextWrapping="Wrap" />
+              <TextBlock x:Name="CpuCores" Style="{StaticResource MutedText}" FontSize="13" Margin="0,3,0,14" />
+              <TextBlock x:Name="GpuNames" TextWrapping="Wrap" LineHeight="21" />
+              <TextBlock x:Name="Ram" Margin="0,14,0,0" />
+              <TextBlock x:Name="Machine" TextWrapping="Wrap" Margin="0,14,0,0" />
+              <Border Style="{StaticResource Panel}" Margin="0,20,0,0" Padding="0,20,0,0">
+                <StackPanel>
+                  <TextBlock Text="Tuned for this PC" FontWeight="SemiBold" Margin="0,0,0,12" />
+                  <StackPanel x:Name="Features" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
           </Grid>
         </StackPanel>
       </ScrollViewer>
 
-      <ScrollViewer x:Name="Optimisations" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,14,28">
-          <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
-                     Text="Only the optimisations that fit this PC are shown. Every switch saves the original setting first, so turning it off puts things back exactly as they were." />
+      <DockPanel x:Name="Optimisations" Visibility="Collapsed">
+        <DockPanel Style="{StaticResource Header}">
+          <Button x:Name="UndoEverything" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Undo everything" Margin="32,0,0,0" VerticalAlignment="Bottom" Click="OnUndoAll" />
+          <StackPanel>
+            <TextBlock x:Name="OptimisationsTitle" Style="{StaticResource PageTitle}" Text="Optimisations" />
+            <TextBlock Style="{StaticResource PageSub}" Text="Every switch saves the original setting first, so turning it off puts things back exactly as they were." />
+          </StackPanel>
+        </DockPanel>
+        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="236" />
+              <ColumnDefinition />
+              <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12,16,12,20">
+                  <ItemsControl x:Name="GroupList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <RadioButton Style="{StaticResource PickRow}" GroupName="OptimisationGroups" Margin="0,0,0,3" IsChecked="{Binding Picked, Mode=OneWay}" Click="OnGroup"
+                                     AutomationProperties.Name="{Binding Name}">
+                          <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" FontWeight="Medium" TextWrapping="Wrap" />
+                          </DockPanel>
+                        </RadioButton>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="Your sets" Style="{StaticResource MutedText}" FontSize="13" Margin="13,22,0,8" />
+                  <ItemsControl x:Name="SetList" ItemTemplate="{StaticResource SetLine}" />
+                  <TextBox x:Name="SetName" Style="{StaticResource Field}" MaxLength="40" Tag="Name, like Gaming" Margin="13,10,13,8"
+                           AutomationProperties.Name="Set name" KeyDown="OnSetNameKey" />
+                  <Button Style="{StaticResource SecondaryButton}" Content="Save what's on as a set" Padding="10,8" Margin="13,0" Click="OnSaveSet"
+                          ToolTip="Puts every switch that's on now into one set, so a single switch turns them all on or off. A name you already have updates that set." />
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+            <ScrollViewer x:Name="OptimisationScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+              <ItemsControl x:Name="OptimisationList" Margin="14,14,14,20" FontSize="15">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <RadioButton Style="{StaticResource PickRow}" GroupName="Optimisations" Padding="16,10" Margin="0,0,0,4" IsChecked="{Binding Picked, Mode=OneWay}" Click="OnPickRow"
+                                 Content="{Binding}" ContentTemplate="{StaticResource RowLine}" AutomationProperties.Name="{Binding Name}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <Border x:Name="Details" Grid.Column="2" Background="{StaticResource Rail}">
+              <DockPanel Margin="26,24,26,24">
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" Margin="0,16,0,0" Content="{Binding Action}" IsEnabled="{Binding CanAct}" Click="OnDetailsButton" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Figure}" FontSize="20" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" LineHeight="21" Margin="0,14,0,20" />
+                    <Border Style="{StaticResource Panel}" Padding="0,16,0,0">
+                      <StackPanel>
+                        <DockPanel Margin="0,0,0,11">
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Now}" FontWeight="SemiBold" />
+                          <TextBlock Text="Now" Style="{StaticResource MutedText}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,11">
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Restart}" FontWeight="SemiBold" />
+                          <TextBlock Text="Needs a restart" Style="{StaticResource MutedText}" />
+                        </DockPanel>
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Scored}" FontWeight="SemiBold" />
+                          <TextBlock Text="Part of your score" Style="{StaticResource MutedText}" />
+                        </DockPanel>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Border>
+      </DockPanel>
 
-          <TextBlock Style="{StaticResource GroupTitle}" Text="Sets" />
-          <ItemsControl x:Name="SetList" ItemTemplate="{StaticResource SetCard}" />
-          <Border Style="{StaticResource Panel}" Padding="20,16">
-            <DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
-                <TextBox x:Name="SetName" Style="{StaticResource Field}" Width="190" MaxLength="40" Tag="Name, like Gaming"
-                         AutomationProperties.Name="Set name" KeyDown="OnSetNameKey" />
-                <Button Style="{StaticResource AccentButton}" Content="Save set" Margin="10,0,0,0" Click="OnSaveSet" />
-              </StackPanel>
-              <StackPanel>
-                <TextBlock Text="Save what's on now as a set" FontWeight="SemiBold" FontSize="15" />
-                <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
-                           LineHeight="19"
-                           Text="Puts the switches below that are on right now into one set, so a single switch turns them all on or off. Saving with a name you already have updates that set." />
-              </StackPanel>
-            </DockPanel>
-          </Border>
-
-          <StackPanel x:Name="Groups" />
-        </StackPanel>
-      </ScrollViewer>
-
-      <ScrollViewer x:Name="Games" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,14,28">
-          <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
+      <DockPanel x:Name="Games" Visibility="Collapsed">
+        <DockPanel Style="{StaticResource Header}">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="32,0,0,0">
+            <Button Style="{StaticResource SecondaryButton}" Content="Scan again" Click="OnScanGames" />
+            <Button Style="{StaticResource MainButton}" Content="Add a game folder" Margin="10,0,0,0" Click="OnAddGame" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock x:Name="GameStatus" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="GameHint" Style="{StaticResource PageSub}" />
+          </StackPanel>
+        </DockPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,0,32,28">
+          <TextBlock Style="{StaticResource Hint}" MaxWidth="780" HorizontalAlignment="Left" Margin="0"
                      Text="Optimiser finds your Steam, Epic, EA, Ubisoft and GOG games by itself. While one is running it switches on the gaming profile from the Optimisations page, and puts your normal settings back when the game closes. Turn a game's switch off if you don't want the gaming profile for it." />
-
-          <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
-            <DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
-                <Button Style="{StaticResource SecondaryButton}" Content="Scan again" Click="OnScanGames" />
-                <Button Style="{StaticResource AccentButton}" Content="Add a game folder" Margin="10,0,0,0" Click="OnAddGame" />
-              </StackPanel>
-              <Ellipse x:Name="GameDot" Width="10" Height="10" Margin="0,7,14,0" VerticalAlignment="Top" />
-              <StackPanel>
-                <TextBlock x:Name="GameStatus" FontSize="16" FontWeight="SemiBold" />
-                <TextBlock x:Name="GameHint" Style="{StaticResource MutedText}" FontSize="13" Margin="0,4,0,0" MaxWidth="620"
-                           HorizontalAlignment="Left" />
-              </StackPanel>
-            </DockPanel>
-          </Border>
-
           <TextBlock x:Name="GameCount" Style="{StaticResource GroupTitle}" />
           <TextBlock x:Name="NoGames" Style="{StaticResource MutedText}" Visibility="Collapsed" Margin="2,18,0,0"
                      Text="No games found yet. If you play something from the Xbox app, Battle.net or anywhere else, add the folder it's installed in." />
           <ItemsControl x:Name="GameList">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Style="{StaticResource Panel}" Padding="20,14" Margin="0,0,0,8">
+                <Border Style="{StaticResource Panel}" Padding="0,14">
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
                       <Border Style="{StaticResource Badge}" Visibility="{Binding Running, Converter={StaticResource Vis}}">
@@ -476,13 +505,20 @@
           </ItemsControl>
         </StackPanel>
       </ScrollViewer>
+      </DockPanel>
 
-      <ScrollViewer x:Name="Stats" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,0,16">
-          <TextBlock x:Name="StatsIntro" Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left" />
+      <DockPanel x:Name="Stats" Visibility="Collapsed">
+        <DockPanel Style="{StaticResource Header}">
+          <StackPanel>
+            <TextBlock x:Name="StatsTitle" Style="{StaticResource PageTitle}" Text="Stats" />
+            <TextBlock x:Name="StatsIntro" Style="{StaticResource PageSub}" />
+          </StackPanel>
+        </DockPanel>
+      <ScrollViewer x:Name="StatsScroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,0,32,16">
 
           <!-- Frame rate: the game being played, or the session picked below, or the last one -->
-          <Border Style="{StaticResource Panel}" Margin="0,20,0,0">
+          <Border Style="{StaticResource Panel}">
             <StackPanel>
               <DockPanel Margin="0,0,0,4">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
@@ -526,7 +562,7 @@
           </Border>
 
           <!-- The in-game overlay: what it shows, how it looks, where it sits, and the key that shows or hides it -->
-          <Border Style="{StaticResource Panel}" Margin="0,12,0,0">
+          <Border Style="{StaticResource Panel}">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -559,12 +595,12 @@
             </Grid>
           </Border>
 
-                    <UniformGrid x:Name="Tiles" Columns="3" Margin="-6,20,-6,0" Background="Transparent"
+          <UniformGrid x:Name="Tiles" Columns="3" Margin="0,8,-28,0" Background="Transparent"
                        PreviewMouseLeftButtonDown="OnTileDown" MouseMove="OnTileMove"
                        PreviewMouseLeftButtonUp="OnTileUp" LostMouseCapture="OnTileDrop" />
 
           <!-- Each game's average across its sessions, with a flag when an update made it drop -->
-          <Border x:Name="Trends" Style="{StaticResource Panel}" Margin="0,8,0,0" Visibility="Collapsed">
+          <Border x:Name="Trends" Style="{StaticResource Panel}" Visibility="Collapsed">
             <StackPanel>
               <TextBlock Text="Each game over time" Style="{StaticResource PanelTitle}" />
               <ItemsControl x:Name="TrendList">
@@ -588,11 +624,11 @@
           </Border>
 
           <!-- Before and after: a fixed 60-second load, scored, with what changed since the run before -->
-          <Border Style="{StaticResource Panel}" Margin="0,8,0,0">
+          <Border Style="{StaticResource Panel}">
             <StackPanel>
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="20,0,0,0">
-                  <Button x:Name="BenchButton" Style="{StaticResource AccentButton}" Content="Run benchmark" Click="OnBenchmark"
+                  <Button x:Name="BenchButton" Style="{StaticResource MainButton}" Content="Run benchmark" Click="OnBenchmark"
                           ToolTip="Takes 60 seconds. Plug in, close games, and expect the fans to get loud." />
                   <Button x:Name="BenchStop" Style="{StaticResource SecondaryButton}" Content="Stop" Margin="10,0,0,0" Click="OnBenchStop"
                           Visibility="Collapsed" />
@@ -621,10 +657,10 @@
           </Border>
 
           <!-- Past sessions, newest first, to compare before and after a change -->
-          <Border x:Name="Sessions" Style="{StaticResource Panel}" Margin="0,8,0,0" Visibility="Collapsed">
+          <Border x:Name="Sessions" Style="{StaticResource Panel}" Visibility="Collapsed">
             <StackPanel>
               <TextBlock Text="Recent sessions" Style="{StaticResource PanelTitle}" />
-              <Grid Margin="10,0,10,6" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="12.5">
+              <Grid Margin="13,0,13,6" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="12.5">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="120" /><ColumnDefinition /><ColumnDefinition Width="90" />
                   <ColumnDefinition Width="80" /><ColumnDefinition Width="90" /><ColumnDefinition Width="80" /><ColumnDefinition Width="110" />
@@ -640,7 +676,7 @@
               <ItemsControl x:Name="SessionList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <RadioButton Style="{StaticResource SessionRow}" Click="OnSession">
+                    <RadioButton Style="{StaticResource PickRow}" GroupName="Sessions" AutomationProperties.Name="{Binding Summary}" Click="OnSession">
                       <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="120" /><ColumnDefinition /><ColumnDefinition Width="90" />
@@ -662,24 +698,27 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
+      </DockPanel>
 
       <DockPanel x:Name="Backups" Visibility="Collapsed">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-          <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
-                     Text="Optimiser saves every setting before it changes it, so you can put things back one at a time or all at once. A Windows restore point is also made before the first change." />
-          <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-            <Button x:Name="UndoAllButton" Style="{StaticResource AccentButton}" Content="Undo all changes" Click="OnUndoAll" />
-            <Button Style="{StaticResource SecondaryButton}" Content="Create restore point" Margin="10,0,0,0" Click="OnRestorePoint" />
+        <DockPanel Style="{StaticResource Header}">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="32,0,0,0">
+            <Button Style="{StaticResource SecondaryButton}" Content="Create restore point" Click="OnRestorePoint" />
+            <Button x:Name="UndoAllButton" Style="{StaticResource MainButton}" Content="Undo everything" Margin="10,0,0,0" Click="OnUndoAll" />
           </StackPanel>
-        </StackPanel>
+          <StackPanel>
+            <TextBlock x:Name="BackupsTitle" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource PageSub}" Text="Optimiser saves every setting before it changes it, so you can put things back one at a time or all at once. A Windows restore point is also made before the first change." />
+          </StackPanel>
+        </DockPanel>
         <Grid>
-          <TextBlock x:Name="NoChanges" Style="{StaticResource MutedText}"
+          <TextBlock x:Name="NoChanges" Style="{StaticResource MutedText}" Margin="32,0"
                      Text="Nothing has been changed yet. When you switch on an optimisation, its original settings are saved here." />
           <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="ChangeList" Margin="0,0,0,28">
+            <ItemsControl x:Name="ChangeList" Margin="32,0,32,28">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border Style="{StaticResource Panel}" Padding="20,14" Margin="0,0,0,8">
+                  <Border Style="{StaticResource Panel}" Padding="0,14">
                     <DockPanel>
                       <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="20,0,0,0"
                               VerticalAlignment="Center" Content="Undo" Click="OnUndoOne" />
@@ -704,19 +743,23 @@
       <local:OverclockPage x:Name="Overclock" Visibility="Collapsed" />
       <local:ShotTrainerPage x:Name="ShotTrainer" Visibility="Collapsed" />
 
-      <ScrollViewer x:Name="Settings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,14,28">
-          <TextBlock Style="{StaticResource MutedText}" FontSize="15" MaxWidth="720" HorizontalAlignment="Left"
-                     Text="How Optimiser itself behaves. The changes it makes to Windows are on the Optimisations page." />
-
-          <TextBlock Text="Updates" Style="{StaticResource GroupTitle}" />
-          <Border Style="{StaticResource Panel}" Margin="0,0,0,10">
+      <DockPanel x:Name="Settings" Visibility="Collapsed">
+        <DockPanel Style="{StaticResource Header}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Settings" />
+            <TextBlock Style="{StaticResource PageSub}" Text="How Optimiser itself behaves. The changes it makes to Windows are on the Optimisations page." />
+          </StackPanel>
+        </DockPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,0,32,28">
+          <TextBlock Text="Updates" Style="{StaticResource GroupTitle}" Margin="0,0,0,14" />
+          <Border Style="{StaticResource Panel}" Padding="0,16">
             <StackPanel>
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
                   <Button x:Name="CheckButton" Style="{StaticResource SecondaryButton}" Content="Check for updates"
                           Click="OnCheckForUpdates" />
-                  <Button x:Name="InstallButton" Style="{StaticResource AccentButton}" Margin="10,0,0,0"
+                  <Button x:Name="InstallButton" Style="{StaticResource MainButton}" Margin="10,0,0,0"
                           Visibility="Collapsed" Click="OnInstallUpdate" />
                 </StackPanel>
                 <StackPanel>
@@ -741,7 +784,7 @@
           <ItemsControl x:Name="UpdateSettings" ItemTemplate="{StaticResource RowCard}" />
 
           <TextBlock Text="Gaming profile" Style="{StaticResource GroupTitle}" />
-          <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,10">
+          <Border Style="{StaticResource Panel}" Padding="0,16">
             <DockPanel>
               <ContentControl x:Name="SettingsMode" DockPanel.Dock="Right" Margin="24,0,0,0" Focusable="False" />
               <StackPanel>
@@ -755,12 +798,12 @@
           <ItemsControl x:Name="ProfileSettings" ItemTemplate="{StaticResource RowCard}" />
 
           <TextBlock Text="Network check" Style="{StaticResource GroupTitle}" />
-          <Border Style="{StaticResource Panel}" Padding="20,16">
+          <Border Style="{StaticResource Panel}" Padding="0,16">
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
                 <TextBox x:Name="PingHost" Style="{StaticResource Field}" Width="210" MaxLength="253" Tag="1.1.1.1"
                          AutomationProperties.Name="Address to ping" KeyDown="OnPingHostKey" />
-                <Button Style="{StaticResource AccentButton}" Content="Save" Margin="10,0,0,0" Click="OnSavePingHost" />
+                <Button Style="{StaticResource MainButton}" Content="Save" Margin="10,0,0,0" Click="OnSavePingHost" />
               </StackPanel>
               <StackPanel>
                 <TextBlock Text="Where to measure ping" FontWeight="SemiBold" FontSize="15" />
@@ -776,6 +819,7 @@
           </TextBlock>
         </StackPanel>
       </ScrollViewer>
+      </DockPanel>
 
     </Grid>
   </Grid>

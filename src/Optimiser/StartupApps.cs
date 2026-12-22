@@ -76,6 +76,7 @@ public static class StartupApps
         return new()
         {
             Name = name,
+            Short = "Starts every time you sign in",
             Group = Tweaks.StartupGroup,
             Description = $"Starts every time you sign in and keeps running in the background: {app.Command}",
             IsOn = () => IsStopped(app),

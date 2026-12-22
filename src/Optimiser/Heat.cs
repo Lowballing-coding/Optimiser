@@ -218,6 +218,38 @@ public static class QuietProfile
         }
     }
 
+    // Turbo boost is off in the power plan itself, so it stays off in games too. Not what this profile switches off for now.
+    public static bool BoostOff()
+    {
+        lock (gate)
+        {
+            if (Settings.GetText(SavedSetting)?.Split('|') is [_, var before, ..]) return before == "0";
+            if (ActiveScheme() is not { } scheme) return false;
+            var (sub, boost) = (Processor, BoostMode);
+            return PowerReadACValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, out var ac) == 0 && ac == 0;
+        }
+    }
+
+    // Puts turbo boost back to Aggressive, Windows' usual setting for it, wherever it's off.
+    public static void BoostOn()
+    {
+        lock (gate)
+        {
+            if (Settings.GetText(SavedSetting)?.Split('|') is [var s, var a, var d, var m]) // capped now, so when it lifts
+            {
+                Settings.SetText(SavedSetting, $"{s}|{(a == "0" ? "2" : a)}|{(d == "0" ? "2" : d)}|{m}");
+                return;
+            }
+            if (ActiveScheme() is not { } scheme) return;
+            var (sub, boost) = (Processor, BoostMode);
+            if (PowerReadACValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, out var ac) == 0 && ac == 0)
+                PowerWriteACValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, 2);
+            if (PowerReadDCValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, out var dc) == 0 && dc == 0)
+                PowerWriteDCValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, 2);
+            PowerSetActiveScheme(IntPtr.Zero, ref scheme);
+        }
+    }
+
     static Guid? ActiveScheme()
     {
         if (PowerGetActiveScheme(IntPtr.Zero, out var p) != 0) return null;

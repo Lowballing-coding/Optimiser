@@ -46,6 +46,14 @@ public partial class HeatPage : UserControl
 
     void Show(List<Zone> zones, int[]? fans)
     {
+        Heading.Text = Heat.Hottest(zones)?.Celsius switch
+        {
+            null => "Heat",
+            >= Heat.SpikeAt => "Running very hot",
+            >= 80 => "Running hot",
+            >= 60 => "Running warm",
+            _ => "Running cool",
+        };
         Readings.Children.Clear();
         foreach (var z in zones.OrderByDescending(z => z.Celsius)) Readings.Children.Add(Reading(z.Name, $"{z.Celsius:0} °C", z.Celsius >= Heat.SpikeAt));
         for (var i = 0; i < (fans?.Length ?? 0); i++) Readings.Children.Add(Reading($"Fan {i + 1}", fans![i] == 0 ? "Stopped" : $"{fans[i]:N0} RPM", false));
@@ -62,7 +70,7 @@ public partial class HeatPage : UserControl
         Children =
         {
             new TextBlock { Text = label, Style = (Style)FindResource("MutedText"), FontSize = 13 },
-            new TextBlock { Text = value, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new(0, 4, 0, 0),
+            new TextBlock { Text = value, Style = (Style)FindResource("Figure"), Margin = new(0, 4, 0, 0),
                             Foreground = (System.Windows.Media.Brush)FindResource(hot ? "Warn" : "Text") },
         },
     };

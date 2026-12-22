@@ -9,7 +9,7 @@ namespace Optimiser;
 public sealed class StatTile : Border
 {
     const int Seconds = 60;
-    readonly TextBlock value = new() { FontSize = 28, FontWeight = FontWeights.SemiBold };
+    readonly TextBlock value = new() { Style = (Style)Application.Current.FindResource("Figure") };
     readonly TextBlock unit = new() { FontSize = 13, Margin = new Thickness(8, 0, 0, 5), VerticalAlignment = VerticalAlignment.Bottom };
     readonly TextBlock warning = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     readonly ColumnDefinition filled = new(), empty = new();
@@ -32,7 +32,8 @@ public sealed class StatTile : Border
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = new TransformGroup { Children = { Lift, Move } };
         Style = (Style)Application.Current.FindResource("Panel");
-        Margin = new Thickness(6, 0, 6, 12);
+        Background = (Brush)Application.Current.FindResource("Bg"); // hides the tiles it's dragged over
+        Margin = new Thickness(0, 0, 28, 0);
         unit.Foreground = (Brush)Application.Current.FindResource("Muted");
         warning.Foreground = (Brush)Application.Current.FindResource("Warn");
 

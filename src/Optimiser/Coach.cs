@@ -16,7 +16,7 @@ public record Tally(int Goals = 0, int Shots = 0, int Saves = 0, int Aerials = 0
 public record Played(DateTime Time, int Size, bool Won, int For, int Against, Tally Me, Tally Others)
 {
     [JsonIgnore] public string Result => $"{(Won ? "Won" : "Lost")} {For}-{Against}";
-    [JsonIgnore] public string Info => $"Goals {Me.Goals}   ·   Shots {Me.Shots}   ·   Saves {Me.Saves}   ·   Aerials {Me.Aerials}   ·   {Size}v{Size}   ·   {Time:d MMM, HH:mm}";
+    [JsonIgnore] public string Info => $"Goals {Me.Goals}, Shots {Me.Shots}, Saves {Me.Saves}, Aerials {Me.Aerials}, {Size}v{Size}, {Time:d MMM, HH:mm}";
 }
 
 // You against the average of the other players in your matches. Matchmaking puts everyone near the same rank, so that's
@@ -24,7 +24,7 @@ public record Played(DateTime Time, int Size, bool Won, int For, int Against, Ta
 public record Compared(string Skill, string What, double Mine, double Theirs, bool Percent = false)
 {
     public bool Weakest { get; init; }
-    public string Info => Percent ? $"You {Mine:P0}   ·   others {Theirs:P0}" : $"You {Mine:0.0}   ·   others {Theirs:0.0}";
+    public string Info => Percent ? $"You {Mine:P0}, others {Theirs:P0}" : $"You {Mine:0.0}, others {Theirs:0.0}";
 }
 
 // Learns from real online matches through Rocket League's own Stats API (rocketleague.com/developer/stats-api): the game

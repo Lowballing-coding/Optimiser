@@ -1039,6 +1039,19 @@ Check(QuietProfile.Capped, "quiet profile caps boost");
 QuietProfile.Lift();
 Check(!QuietProfile.Capped, "and lifts it, forgetting what it saved");
 
+// Restoring full speed while the profile has boost capped changes what it goes back to.
+var capped = Settings.GetText(QuietProfile.SavedSetting);
+Settings.SetText(QuietProfile.SavedSetting, $"{Guid.Empty}|0|0|{Guid.Empty}");
+Check(QuietProfile.BoostOff(), "boost that was off before the quiet profile counts as off");
+QuietProfile.BoostOn();
+Check(!QuietProfile.BoostOff() && Settings.GetText(QuietProfile.SavedSetting) == $"{Guid.Empty}|2|2|{Guid.Empty}", "and is put on for when the profile lifts");
+Settings.SetText(QuietProfile.SavedSetting, capped);
+
+// The top of Home names what's holding games back.
+Check(MainWindow.Summary(true, true, 3).Title.EndsWith("two things holding it back") && MainWindow.Summary(true, false, 0).Under.Contains("turbo boost")
+      && MainWindow.Summary(false, true, 0).Under.Contains("Super Battery") && MainWindow.Summary(false, false, 1).Under.StartsWith("1 recommendation left")
+      && MainWindow.Summary(false, false, 0).Title == "Ready to play", "Home says what's holding the laptop back");
+
 // Network check numbers.
 Check(Network.Summarise([20, 24, null, 22]) is { Ping: 22, Jitter: 3, Loss: 25 } && Network.Summarise([]) == null
       && Network.Summarise([null, null]) is { Ping: null, Loss: 100 }, "ping, jitter and loss over the last minute");
