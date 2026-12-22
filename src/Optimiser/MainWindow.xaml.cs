@@ -238,6 +238,7 @@ public partial class MainWindow : Window
         try
         {
             var items = await Task.Run(Health.Check);
+            if (sample) return;
             ShowHealth(items);
         }
         catch (Exception ex) { (HealthScore.Text, HealthNote.Text) = ("–", "Couldn't check"); HealthList.ItemsSource = new[] { new HealthRow(new("Couldn't check", 0, 0, ex.Message)) }; }
@@ -288,7 +289,7 @@ public partial class MainWindow : Window
         // Extreme Performance while gaming leaves Super Battery by itself when a game starts.
         var (boostOff, battery) = await Task.Run(() => (QuietProfile.BoostOff(),
             Msi.Known && !Optimiser.Settings.Get(Fans.GamingSetting, false) && Msi.Current() is { Mode: LaptopMode.SuperBattery }));
-        ShowSummary(boostOff, battery, left);
+        if (!sample) ShowSummary(boostOff, battery, left);
     }
 
     void ShowSummary(bool boostOff, bool superBattery, int left)
@@ -1347,6 +1348,8 @@ public partial class MainWindow : Window
         int[] chart = [.. Enumerable.Range(0, 540).Select(i => (int)(128 + 14 * Math.Sin(i / 23.0) - (i % 97 == 40 ? 48 : 0)))];
         var played = new FpsSession("Cyberpunk 2077", new DateTime(2026, 10, 12, 21, 14, 0), 4320, 127.6, 158, 84.2, 61.5, true, chart, 8);
         ShowLastGame(played);
+        group = "While a game is running"; // more to see than the first one, on a PC with nothing to win
+        ShowOptimisations();
         foreach (var nav in NavButtons)
         {
             nav.IsChecked = true;
@@ -1356,6 +1359,7 @@ public partial class MainWindow : Window
         Home.ScrollToEnd();
         await Save("Home further down");
         Home.ScrollToHome();
+        SettingsNav.IsChecked = true;
         ShowUpdate(new Release(new Version(1, 0, 99), "", 0, null, "Settings page with update checks\nRemembers where you left the window"));
         await Save("Settings with an update");
         UpdateText.Text = "Downloading Optimiser 1.0.99…";
@@ -1425,6 +1429,8 @@ public partial class MainWindow : Window
         await Save("Shot Trainer running");
         ShotTrainer.ShowPracticeSample();
         await Save("Shot Trainer practice");
+        ShotTrainer.PracticeScroller.ScrollToEnd();
+        await Save("Shot Trainer practice further down");
         ShotTrainer.ShowCoachSample();
         await Save("Shot Trainer coach");
         ShotTrainer.ShowLibrarySample();

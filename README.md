@@ -11,7 +11,7 @@ It asks for administrator rights because every tweak changes a system setting.
 ## Getting started
 
 1. Run `Optimiser.exe`. **Home** scans the PC and shows how optimised it is, with a live drawing of the laptop's insides: CPU and GPU temperatures, fan speeds, memory and drives.
-2. Press **Apply all recommended**, or switch things on one at a time on the **Optimisations** page.
+2. Press **Apply all**, or switch things on one at a time on the **Optimisations** page.
 3. Restart if a tweak says it needs one (hardware-accelerated GPU scheduling does).
 4. On an MSI laptop, use the **Open MSI Center** button to switch on Discrete Graphics Mode, which Optimiser can check but not change, and pick Extreme Performance on the **Laptop** page (or in MSI Center if Optimiser doesn't know your laptop).
 
@@ -75,10 +75,10 @@ Switching background mode off removes the startup task and the installed copy.
 ## Undoing things
 
 Every switch saves the original setting before changing it, and turning the switch off puts it back exactly.
-The **Backups** page lists every change with its own Undo button, plus **Undo all changes**.
+The **Backups** page lists every change with its own Undo button, plus **Undo everything**.
 A Windows restore point is also made before the first change.
 
-The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo all changes**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. "Extreme Performance while gaming" goes back to the mode from before when the game closes, when you switch it off and when Optimiser closes. **Restore full speed** on Home isn't saved either: it sets turbo boost to Aggressive, Windows' usual setting, only where it was off, and switches Super Battery to Balanced. The quiet profile, or Super Battery on the Laptop page, goes back the other way. The Laptop page isn't on the Backups page or part of **Undo all changes** either: pick Balanced and switch My fan curve and Cooler Boost off for MSI's everyday setup. With **Keep my choices** off too, a restart clears everything the page did. The commands Practice adds to BakkesMod's `rcon_commands.cfg` can be deleted from that file at any time; they come back with the next drill. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
+The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo everything**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. "Extreme Performance while gaming" goes back to the mode from before when the game closes, when you switch it off and when Optimiser closes. **Restore full speed** on Home isn't saved either: it sets turbo boost to Aggressive, Windows' usual setting, only where it was off, and switches Super Battery to Balanced. The quiet profile, or Super Battery on the Laptop page, goes back the other way. The Laptop page isn't on the Backups page or part of **Undo everything** either: pick Balanced and switch My fan curve and Cooler Boost off for MSI's everyday setup. With **Keep my choices** off too, a restart clears everything the page did. The commands Practice adds to BakkesMod's `rcon_commands.cfg` can be deleted from that file at any time; they come back with the next drill. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
 
 Nothing here turns off Defender or Windows Update, "cleans" the registry or overclocks the CPU. The fans are only changed by what you pick on the Laptop page.
 

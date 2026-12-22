@@ -33,7 +33,7 @@
       <Setter Property="Foreground" Value="{StaticResource Text}" />
       <Setter Property="Background" Value="{StaticResource Surface}" />
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-      <Setter Property="Width" Value="272" />
+      <Setter Property="Width" Value="268" />
       <Setter Property="Margin" Value="0,0,12,12" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -98,7 +98,7 @@
             </StackPanel>
           </ScrollViewer>
         </Border>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="PracticeScroller" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="32,24,32,28">
             <DockPanel>
               <TextBlock x:Name="Clock" DockPanel.Dock="Right" Style="{StaticResource Figure}" FontSize="44" Margin="24,-6,0,0" VerticalAlignment="Top"
@@ -140,7 +140,7 @@
               <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,14">
                 <WrapPanel x:Name="SkillPicker" />
               </Border>
-              <WrapPanel x:Name="PackList" />
+              <UniformGrid x:Name="PackList" Columns="2" Margin="0,0,-12,0" />
               <Border Style="{StaticResource Panel}" Margin="0,8,0,0">
                 <StackPanel>
                   <TextBlock Text="Add a pack" Style="{StaticResource PanelTitle}" />
@@ -160,7 +160,7 @@
               </Border>
 
               <TextBlock Text="Custom maps" Style="{StaticResource GroupTitle}" />
-              <WrapPanel x:Name="MapList" />
+              <UniformGrid x:Name="MapList" Columns="2" Margin="0,0,-12,0" />
               <TextBlock x:Name="NoMaps" Style="{StaticResource MutedText}" FontSize="13" MaxWidth="720" HorizontalAlignment="Left"
                          Text="No custom maps found. Download some with Workshop Map Loader in BakkesMod, or with Shift, and they show up here." />
           </StackPanel>
@@ -178,23 +178,23 @@
                   <TextBlock x:Name="State" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
                 <WrapPanel x:Name="Buttons" Margin="0,18,0,0">
-                  <Button x:Name="StartButton" Style="{StaticResource MainButton}" Content="Start training" Click="OnStart"
+                  <Button x:Name="StartButton" Style="{StaticResource MainButton}" Content="Start training" Margin="0,0,10,10" Click="OnStart"
                           ToolTip="Opens Rocket League with the trainer. If the game is already open, RLBot restarts it." />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Launch Rocket League" Margin="10,0,0,0" Click="OnLaunch"
+                  <Button Style="{StaticResource SecondaryButton}" Content="Launch Rocket League" Margin="0,0,10,10" Click="OnLaunch"
                           ToolTip="Opens Rocket League through Epic on its own, without the trainer" />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Play a match" Margin="10,0,0,0" Click="OnMatch"
+                  <Button Style="{StaticResource SecondaryButton}" Content="Play a match" Margin="0,0,10,10" Click="OnMatch"
                           ToolTip="A normal 1v1 match against Necto, at the Bot skill below" />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Leave training" Margin="10,0,0,0" Click="OnLeave"
+                  <Button Style="{StaticResource SecondaryButton}" Content="Leave training" Margin="0,0,10,10" Click="OnLeave"
                           ToolTip="Stops the trainer and reopens Rocket League normally, for online play. In game: Menu, then Y." />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Retry shot" Margin="10,0,0,0" Click="OnRetry"
+                  <Button Style="{StaticResource SecondaryButton}" Content="Retry shot" Margin="0,0,10,10" Click="OnRetry"
                           ToolTip="Same as clicking the right stick in game" />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Next shot" Margin="10,0,0,0" Click="OnNext"
+                  <Button Style="{StaticResource SecondaryButton}" Content="Next shot" Margin="0,0,10,10" Click="OnNext"
                           ToolTip="Same as D-pad right in game" />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Save clip" Margin="10,0,0,0" Click="OnSave"
+                  <Button Style="{StaticResource SecondaryButton}" Content="Save clip" Margin="0,0,10,10" Click="OnSave"
                           ToolTip="Saves the last few seconds as a video in Clips. Same as D-pad up in game." />
-                  <Button Style="{StaticResource SecondaryButton}" Content="Open folder" Margin="10,0,0,0" Click="OnFolder" />
+                  <Button Style="{StaticResource SecondaryButton}" Content="Open folder" Margin="0,0,10,10" Click="OnFolder" />
                 </WrapPanel>
-                <TextBlock x:Name="Keys" Style="{StaticResource MutedText}" FontSize="13" Margin="0,14,0,0"
+                <TextBlock x:Name="Keys" Style="{StaticResource MutedText}" FontSize="13" Margin="0,4,0,0"
                            Text="In game: click the right stick to retry a shot, D-pad left and right to change shot, D-pad up to save a clip." />
                 <Border x:Name="WithGameRow" Height="1" Background="{StaticResource Line}" Margin="0,20,0,16" />
                 <StackPanel x:Name="WithGamePanel">

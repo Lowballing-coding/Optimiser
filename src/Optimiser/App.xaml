@@ -32,6 +32,7 @@
     <Style x:Key="MutedText" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Muted}" />
       <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="LineHeight" Value="18" />
     </Style>
 
     <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
@@ -54,6 +55,7 @@
     </Style>
     <Style x:Key="PageSub" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
       <Setter Property="FontSize" Value="15" />
+      <Setter Property="LineHeight" Value="21" />
       <Setter Property="Margin" Value="0,5,0,0" />
       <Setter Property="MaxWidth" Value="780" />
       <Setter Property="HorizontalAlignment" Value="Left" />

@@ -5,6 +5,7 @@
   <UserControl.Resources>
     <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
       <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="LineHeight" Value="Auto" />
       <Setter Property="TextWrapping" Value="NoWrap" />
       <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     </Style>

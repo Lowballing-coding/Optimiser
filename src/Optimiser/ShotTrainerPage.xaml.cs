@@ -304,9 +304,9 @@ public partial class ShotTrainerPage : UserControl
         var mine = Training.PerShot(tries, Training.Shots).Where(s => s.Tries > 0).ToList();
         var best = mine.OrderByDescending(s => s.Rate).ThenByDescending(s => s.Tries).FirstOrDefault();
         var worst = mine.OrderBy(s => s.Rate).ThenByDescending(s => s.Tries).FirstOrDefault();
-        SessionDetail.Text = $"{tries[0].Time:d MMM, HH:mm}, Best streak {Training.BestStreak(tries)}, {clips} clip{(clips == 1 ? "" : "s")}"
-            + (best == null ? "" : $", Best: {best.Shot} ({best.Made}/{best.Tries})")
-            + (worst == null || worst == best ? "" : $", Toughest: {worst.Shot} ({worst.Made}/{worst.Tries})");
+        SessionDetail.Text = $"{tries[0].Time:d MMM, HH:mm}. Best streak {Training.BestStreak(tries)}, {clips} clip{(clips == 1 ? "" : "s")}"
+            + (best == null ? "" : $". Best: {best.Shot} ({best.Made}/{best.Tries})")
+            + (worst == null || worst == best ? "" : $". Toughest: {worst.Shot} ({worst.Made}/{worst.Tries})");
     }
 
     // Ticks only the shots that need work, and starts the trainer (or the running one picks them up at the next shot).

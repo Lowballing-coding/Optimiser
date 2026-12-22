@@ -16,7 +16,7 @@ public record Tally(int Goals = 0, int Shots = 0, int Saves = 0, int Aerials = 0
 public record Played(DateTime Time, int Size, bool Won, int For, int Against, Tally Me, Tally Others)
 {
     [JsonIgnore] public string Result => $"{(Won ? "Won" : "Lost")} {For}-{Against}";
-    [JsonIgnore] public string Info => $"Goals {Me.Goals}, Shots {Me.Shots}, Saves {Me.Saves}, Aerials {Me.Aerials}, {Size}v{Size}, {Time:d MMM, HH:mm}";
+    [JsonIgnore] public string Info => $"Goals {Me.Goals}, shots {Me.Shots}, saves {Me.Saves}, aerials {Me.Aerials}, {Size}v{Size}, {Time:d MMM, HH:mm}";
 }
 
 // You against the average of the other players in your matches. Matchmaking puts everyone near the same rank, so that's

@@ -232,30 +232,30 @@
                 <DockPanel>
                   <TextBlock x:Name="LastGame" DockPanel.Dock="Top" Style="{StaticResource GlanceNote}" Text="Last game" />
                   <TextBlock x:Name="LastNote" DockPanel.Dock="Bottom" Style="{StaticResource GlanceNote}" Text="Play one and it shows here" />
-                  <Canvas DockPanel.Dock="Right" Width="70" Height="30" Margin="10,0,0,0" VerticalAlignment="Center">
+                  <Canvas DockPanel.Dock="Right" Width="70" Height="30" Margin="6,0,0,0" VerticalAlignment="Center">
                     <Polyline x:Name="LastLine" Stroke="{StaticResource Accent}" StrokeThickness="1.6" StrokeLineJoin="Round" />
                   </Canvas>
-                  <TextBlock x:Name="LastFps" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="No FPS yet" />
+                  <TextBlock x:Name="LastFps" Style="{StaticResource Figure}" FontSize="22" Margin="0,5,0,4" Text="No FPS yet" />
                 </DockPanel>
               </Button>
               <Button Style="{StaticResource Glance}" Click="OnGlance" Tag="HealthPart">
                 <StackPanel>
                   <TextBlock Style="{StaticResource GlanceNote}" Text="PC health" />
-                  <TextBlock x:Name="HealthScore" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="Checking" />
+                  <TextBlock x:Name="HealthScore" Style="{StaticResource Figure}" FontSize="22" Margin="0,5,0,4" Text="Checking" />
                   <TextBlock x:Name="HealthNote" Style="{StaticResource GlanceNote}" />
                 </StackPanel>
               </Button>
               <Button Style="{StaticResource Glance}" Click="OnGlance" Tag="CleanPart">
                 <StackPanel>
                   <TextBlock Style="{StaticResource GlanceNote}" Text="Disk cleanup" />
-                  <TextBlock x:Name="CleanFigure" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="Not checked" />
+                  <TextBlock x:Name="CleanFigure" Style="{StaticResource Figure}" FontSize="22" Margin="0,5,0,4" Text="Not checked" />
                   <TextBlock x:Name="CleanNote" Style="{StaticResource GlanceNote}" Text="Look for files to delete" />
                 </StackPanel>
               </Button>
               <Button Style="{StaticResource Glance}" Click="OnGlance" Tag="WeekPart">
                 <StackPanel>
                   <TextBlock Style="{StaticResource GlanceNote}" Text="This week" />
-                  <TextBlock x:Name="WeekFigure" Style="{StaticResource Figure}" Margin="0,5,0,4" Text="No games yet" />
+                  <TextBlock x:Name="WeekFigure" Style="{StaticResource Figure}" FontSize="22" Margin="0,5,0,4" Text="No games yet" />
                   <TextBlock x:Name="WeekNote" Style="{StaticResource GlanceNote}" />
                 </StackPanel>
               </Button>

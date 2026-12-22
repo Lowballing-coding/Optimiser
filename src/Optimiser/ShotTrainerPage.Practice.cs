@@ -182,7 +182,7 @@ public partial class ShotTrainerPage
             body.Children.Add(new TextBlock { Text = drill.About, Style = (Style)FindResource("MutedText"), FontSize = 12.5, Margin = new Thickness(0, 6, 0, 0) });
         if (drill.Code != null)
             body.Children.Add(new TextBlock { Text = drill.By == "" ? drill.Code : $"{drill.By}, {drill.Code}", Style = (Style)FindResource("MutedText"), FontSize = 11.5, Margin = new Thickness(0, 10, 0, 0) });
-        var card = new Button { Style = (Style)FindResource("ShotCard"), Content = body };
+        var card = new Button { Style = (Style)FindResource("ShotCard"), Width = double.NaN, Content = body };
         if (drill.Level == level && level > 0) card.BorderBrush = Paint("Accent");
         AutomationProperties.SetName(card, $"Play {drill.Name}");
         card.Click += async (_, _) =>
