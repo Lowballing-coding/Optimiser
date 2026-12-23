@@ -12,7 +12,7 @@ public record PracticeStep(Drill Drill, int Minutes);
 public static class Drills
 {
     public static readonly string[] Skills =
-        ["Car control", "Pop-ups", "Shooting", "Aerials", "Defence", "Walls and rebounds", "Dribbling", "Recoveries", "Kickoffs", "Passing"];
+        ["Car control", "Pop-ups", "First touches", "Shooting", "Aerials", "Defence", "Walls and rebounds", "Dribbling", "Recoveries", "Kickoffs", "Passing"];
 
     // Codes and levels (as Training.Levels) from skillfloorgg.com/guides/training-pack-codes, which checks each one against
     // PreJump's pack listings (read 2026-12-22). The names and codes are the creators' own.
@@ -24,6 +24,12 @@ public static class Drills
         Pack("Blue Belt II: Bounce Air Dribble", "Pacifist", "0845-9E5B-0B3E-A192", "Pop-ups", 4, "Wait for the bounce, lift it softly, then stay with it."),
         Pack("4 Lvls of Midfield Air Dribble", "Oolie30", "37AD-DFCA-2DB0-BBF3", "Pop-ups", 4, "Pop-ups that start in midfield, in four steps."),
         Pack("1 Bounce Air Dribble", "Lazord", "5D07-D0AA-964D-41D9", "Pop-ups", 4, "One bounce, then up with it. A hard one."),
+        // From prejump.com, picked for a first touch that stays close (read 2026-12-23).
+        Pack("Ball Catches", "Wayprotein", "C1D5-318A-14BC-A4D0", "First touches", 3, "Catch it with your first touch and take it away from pressure."),
+        Pack("Realistic Air Dribbles", "Wayprotein", "D74D-FB19-06F3-CC67", "First touches", 3, "Set it up yourself, then stay with it from the first touch."),
+        Pack("Catches", "Wayprotein", "A85F-0C53-A1BE-75EB", "First touches", 4, "Twenty-four harder catches that set up your next touch."),
+        Pack("Aerials-Double Tap Setups", "Poquito", "3454-D3F9-62AC-3EC8", "First touches", 4, "Aerials that take two touches, so the first has to stay close."),
+        Pack("Zen Touch Practice", "Purg", "4EF7-8B9C-2495-9D16", "First touches", 4, "High clears to take the pace off in mid-air. A hard one."),
         Pack("Power Shot Basic", "Yuhi", "4D6A-C083-1FE7-08B7", "Shooting", 1, "Power shots off a bouncing ball."),
         Pack("Ground Shots", "Poquito", "6EB1-79B2-33B8-681C", "Shooting", 2, "Fifty power shots along the ground."),
         Pack("Striker Consistency", "Wayprotein", "4912-A5C9-9A56-555D", "Shooting", 2, "Call your target, then hit it every time."),
@@ -68,7 +74,7 @@ public static class Drills
     public static string SkillOf(string shot)
     {
         bool Has(params string[] words) => words.Any(w => shot.Contains(w, StringComparison.OrdinalIgnoreCase));
-        return Has("save", "defen", "shadow") ? "Defence" : Has("pop") ? "Pop-ups" : Has("kickoff") ? "Kickoffs" : Has("recovery") ? "Recoveries"
+        return Has("first touch") ? "First touches" : Has("save", "defen", "shadow") ? "Defence" : Has("pop") ? "Pop-ups" : Has("kickoff") ? "Kickoffs" : Has("recovery") ? "Recoveries"
             : Has("backboard", "side wall") ? "Walls and rebounds" : Has("aerial", "reset") ? "Aerials"
             : Has("dribble") ? "Dribbling" : Has("cross") ? "Passing" : "Shooting";
     }
@@ -86,8 +92,8 @@ public static class Drills
 
     public const string GoalsSetting = "PracticeGoals";
 
-    // What Peter asked to get better at (2026-12-22), until he picks others on the Practice tab.
-    public static readonly string[] FirstGoals = ["Pop-ups", "Shooting", "Aerials", "Defence"];
+    // What Peter asked to get better at (2026-12-22, first touches in aerials 2026-12-23), until he picks others on the Practice tab.
+    public static readonly string[] FirstGoals = ["Pop-ups", "First touches", "Shooting", "Aerials", "Defence"];
 
     // A session: these first (a warm-up, the Coach's habit), then the goals (the weak one first, then those practised least
     // this week), then the other skills if there's time. About 8 minutes a step, and the minutes always add up.

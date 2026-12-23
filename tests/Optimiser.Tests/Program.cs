@@ -751,7 +751,8 @@ Check(Drills.Plan(15, 4, [], goals, "Kickoffs", new Dictionary<string, int>(), D
 var practised = Drills.Logged(["2026-01-01|Aerials|10", "2026-12-15|Aerials|10", "2026-12-20|Aerials|5"], new DateTime(2026, 12, 22), "Aerials", 7);
 Check(practised.Length == 3 && Drills.Week(practised, new DateTime(2026, 12, 22))["Aerials"] == 12 && Drills.Logged(practised, DateTime.Today, "Aerials", 0) == practised,
       "practice adds up over the last 7 days, and old days are dropped");
-Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting" && Drills.SkillOf("8. Pop and air dribble") == "Pop-ups",
+Check(Drills.SkillOf("12. Save: high shot") == "Defence" && Drills.SkillOf("14. Backboard read") == "Walls and rebounds" && Drills.SkillOf("1. Pass along the ground") == "Shooting" && Drills.SkillOf("8. Pop and air dribble") == "Pop-ups"
+      && Drills.SkillOf("43. Aerial first touch: keep it close") == "First touches",
       "bot shots map to a skill");
 
 // Two matches as the Stats API sends them, one message straight after another, with Data as text or not.
@@ -793,7 +794,7 @@ static string Doubles(string guid, int blue, int orange, int clock, int mateShor
     "Game":{"PlaylistId":{{{playlist}}},"TimeSeconds":{{{clock}}},"Teams":[{"TeamNum":0,"Score":{{{blue}}}},{"TeamNum":1,"Score":{{{orange}}}}]}}
     """;
 static JsonObject Json(string text) => (JsonObject)JsonNode.Parse(text)!;
-static string Tap(string who, int team, int x, int y) => $$$"""{"Players":[{"Name":"{{{who}}}","TeamNum":{{{team}}}}],"Ball":{"PostHitSpeed":2000,"Location":{"X":{{{x}}},"Y":{{{y}}},"Z":95} } }""";
+static string Tap(string who, int team, int x, int y, int z = 95) => $$$"""{"Players":[{"Name":"{{{who}}}","TeamNum":{{{team}}}}],"Ball":{"PostHitSpeed":2000,"Location":{"X":{{{x}}},"Y":{{{y}}},"Z":{{{z}}} } } }""";
 static Played? Doubled(string end, int playlist = 11)
 {
     var follower = new MatchFollower("abcdef12");
@@ -823,9 +824,14 @@ Check(Doubled("MatchDestroyed") is { Won: false, For: 0, Against: 2, Size: 2, Pl
       && gaveUp.Goals is [{ Clock: "4:54", Why: Goal.Kickoff }, { Clock: "0:45", Late: true, Since: 23, Why: Goal.Gave }],
       "a match that's given up goes to whoever was ahead, with why each goal went in, and nobody counted twice");
 Check(Doubled("MatchDestroyed", playlist: 6) == null, "private matches aren't counted");
+var flier = new MatchFollower("abcdef12");
+flier.On("UpdateState", Json(Doubles("D", 1, 0, 300)), 0);
+foreach (var (at, who, team, z) in new[] { (1.0, "Me", 0, 900), (1.1, "Me", 0, 950), (2, "C", 1, 95), (3, "Me", 0, 900), (4, "Me", 0, 1100), (5, "C", 1, 900), (6, "Mate", 0, 95) })
+    flier.On("BallHit", Json(Tap(who, team, 0, 0, z)), at);
+Check(flier.On("MatchDestroyed", Json("{}"), 9) is { Me: { Air: 2, AirLost: 1 }, Others: { Air: 1, AirLost: 1 } }, "a first touch in the air is lost when they get the ball before your second");
 
 Check(Lessons.All.DistinctBy(l => l.Id).Count() == Lessons.All.Length && Lessons.All.All(l => Drills.Skills.Contains(l.Skill))
-      && Coach.Compare([.. five.Select(m => m with { Me = m.Me with { Turns = 40 }, TeamTurns = 50, KickoffsWon = 1 })]).All(c => Lessons.Get(c.Lesson).Id == c.Lesson)
+      && Coach.Compare([.. five.Select(m => m with { Me = m.Me with { Turns = 40, Air = 3 }, TeamTurns = 50, KickoffsWon = 1 })]).All(c => Lessons.Get(c.Lesson).Id == c.Lesson)
       && new[] { Goal.Kickoff, Goal.Gave, Goal.Forward, Goal.Away, Goal.Own, Goal.Other }.All(g => Lessons.Get(Coach.LessonFor(g)).Id == Coach.LessonFor(g)),
       "every number and every kind of goal has a lesson, and every lesson a skill");
 var monday = new DateTime(2026, 12, 21);

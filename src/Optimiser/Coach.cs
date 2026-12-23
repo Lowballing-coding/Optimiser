@@ -13,9 +13,10 @@ namespace Optimiser;
 // aerials straight after the same player's own low touch: they popped it up and followed it. A turn is a player's touches
 // until someone else's. Lost turns went straight to the other team, crowded ones came right after a teammate's touch,
 // back ones ended near their own goal, and middle ones of those went to an opponent in front of it. Power is the speed
-// of their shots added up, in km/h.
+// of their shots added up, in km/h. Air turns started with an aerial touch, and lost ones had no second touch before the
+// other team's.
 public record Tally(int Goals = 0, int Shots = 0, int Saves = 0, int Aerials = 0, int PopUps = 0, int Assists = 0, int Demos = 0,
-    int Turns = 0, int Lost = 0, int Crowded = 0, int Back = 0, int Middle = 0, int Power = 0);
+    int Turns = 0, int Lost = 0, int Crowded = 0, int Back = 0, int Middle = 0, int Power = 0, int Air = 0, int AirLost = 0);
 
 // A goal by either side: the match clock when it went in, how long play had been going, and for theirs, what led to it.
 public record Goal(bool Ours, string Clock, bool Late, int Since, string? Why = null)
@@ -149,6 +150,7 @@ public static class Coach
                 Count("passing", "Assists a match", detailed, t => t.Assists),
                 Part("possession", "Touches that go straight to them", detailed, t => t.Lost, t => t.Turns, less: true),
                 Part("clears", "Balls from your end lost in the middle", detailed, t => t.Middle, t => t.Back, less: true),
+                .. detailed.Sum(m => m.Me.Air) >= 10 ? [Part("firsttouch", "First touches in the air that go to them", detailed, t => t.AirLost, t => t.Air, less: true)] : (Compared[])[],
                 Count("demos", "Demolitions a match", detailed, t => t.Demos),
             ]);
             if (detailed.Any(m => m.Size > 1))
@@ -251,8 +253,9 @@ public sealed class MatchFollower(string me)
         public double AerialAt = double.MinValue, Speed; // of the last hit
     }
 
-    // Somebody's touches until someone else's, and where the last one was: up the pitch from their own goal's side.
-    record struct Turn(Player Who, double At, double Up);
+    // Somebody's touches until someone else's, and where the last one was: up the pitch from their own goal's side. Air is a
+    // first touch in the air without a second one yet.
+    record struct Turn(Player Who, double At, double Up, bool Air = false);
 
     readonly Dictionary<string, Player> players = [];
     readonly int[] score = new int[2];
@@ -380,11 +383,13 @@ public sealed class MatchFollower(string me)
         {
             var (lost, back) = (was.Who.Team != one.Team, was.Up < NearOwnGoal);
             var middle = lost && back && Math.Abs(x) < 1500 && Up(was.Who, y) < 0 && now - was.At < 3;
-            was.Who.Did = was.Who.Did with { Lost = was.Who.Did.Lost + (lost ? 1 : 0), Back = was.Who.Did.Back + (back ? 1 : 0), Middle = was.Who.Did.Middle + (middle ? 1 : 0) };
+            was.Who.Did = was.Who.Did with { Lost = was.Who.Did.Lost + (lost ? 1 : 0), Back = was.Who.Did.Back + (back ? 1 : 0), Middle = was.Who.Did.Middle + (middle ? 1 : 0), AirLost = was.Who.Did.AirLost + (lost && was.Air ? 1 : 0) };
             if (!lost && now - was.At < 1) one.Did = one.Did with { Crowded = one.Did.Crowded + 1 };
         }
-        if (turn?.Who != one) one.Did = one.Did with { Turns = one.Did.Turns + 1 };
-        turn = new(one, now, Up(one, y));
+        // One touch can come as two hits close together.
+        var air = turn is { } same && same.Who == one ? same.Air && now - same.At < 0.3 : open && z >= High;
+        if (turn?.Who != one) one.Did = one.Did with { Turns = one.Did.Turns + 1, Air = one.Did.Air + (air ? 1 : 0) };
+        turn = new(one, now, Up(one, y), air);
     }
 
     // Blue (team 0) defends the negative end.
@@ -400,7 +405,7 @@ public sealed class MatchFollower(string me)
         int All(Func<Tally, int> of) => others.Sum(of);
         var played = you == null || others.Count == 0 || playlist == PrivateMatch ? null : new Played(DateTime.Now, size, winner == you.Team, score[you.Team], score[1 - you.Team], you.Did,
             new Tally(All(o => o.Goals), All(o => o.Shots), All(o => o.Saves), All(o => o.Aerials), All(o => o.PopUps), All(o => o.Assists), All(o => o.Demos),
-                All(o => o.Turns), All(o => o.Lost), All(o => o.Crowded), All(o => o.Back), All(o => o.Middle), All(o => o.Power)),
+                All(o => o.Turns), All(o => o.Lost), All(o => o.Crowded), All(o => o.Back), All(o => o.Middle), All(o => o.Power), All(o => o.Air), All(o => o.AirLost)),
             playlist, players.Values.Where(p => p.Team == you.Team).Sum(p => p.Did.Turns), kickoffs[you.Team], kickoffs[1 - you.Team], [.. goals]);
         Clear();
         return played;

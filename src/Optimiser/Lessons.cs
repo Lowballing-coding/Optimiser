@@ -12,6 +12,7 @@ public record Lesson(string Id, string Title, string Skill, string Why, string R
 // - What each rank gets wrong and should practise, by ApparentlyJack, and defence with ViolentPanda (dignitas.gg)
 // - 2v2, shadowing, back post, kickoff and replay review guides (boostroom.com, gamersrdy.com, dignitas.gg)
 // - "Dear Diamonds, stop hitting the ball" (r/RocketLeagueSchool)
+// - Soft first touches in the air: the air dribble and zen touch guides on dignitas.gg, and pacifist.ac's air dribble guide.
 // - "Look at your opponent's car", @dakwithano on TikTok, which Peter asked for (2026-12-23). The drill is ours.
 // - 21,588 matches by rank: Smithies et al., Scientific Reports 2021 (PMC8481284). It's 1v1 only, so the words say so.
 // - 242,000 League of Legends matches by place in the sitting: Sapienza et al. 2018 (PMC6030337)
@@ -69,6 +70,11 @@ public static class Lessons
             "Facing it, 40 boost, teammate behind me: I go early.",
             "Pop the ball up high and meet it before it starts to fall. Land on your wheels, facing the ball, every time.",
             "Did you wait for the bounce? Who got there first?"),
+        new("firsttouch", "Soften your first touch in the air", "First touches",
+            "A heavy first touch sends the ball away, and you spend your boost chasing it. A soft one leaves you a shot, a pass or a carry. How soft it is comes down to speed: be going nearly as fast as the ball, the same way, when you meet it. Hit it hard only to shoot or clear.",
+            "Off the boost just before I touch it.",
+            "Pop the ball up and go after it with short taps of boost. Meet it before it starts to fall, underneath, with the middle of your bonnet and not a corner. Only count the ones you can touch again.",
+            "Were you still boosting when you touched it, and how far away did it go?"),
         new("popups", "Pop it up and go with it", "Pop-ups",
             "This is your own goal, and good players use it because it beats someone waiting on the ground. The first touch decides it. Too hard and the ball leaves without you.",
             "Wait for the bounce, lift it softly, match its speed.",
