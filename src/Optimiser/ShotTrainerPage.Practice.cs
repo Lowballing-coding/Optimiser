@@ -385,7 +385,7 @@ public partial class ShotTrainerPage
         CoachTabButton.IsChecked = true;
         var at = new DateTime(2026, 12, 20, 19, 0, 0);
         ShowCoach([.. Enumerable.Range(0, 14).Select(i => new Played(at.AddMinutes(i * 8), 2, i % 5 < 3, i % 5 < 3 ? 3 : 1, 2,
-            new(i % 3, 2 + i % 3, i % 2, 2 + i % 3, i % 4 == 0 ? 1 : 0, i % 2, i % 2, 30, 13, 2, 9, 2, 260), new(4, 9, 5, 7, 3, 3, 3, 86, 38, 7, 26, 6, 850),
+            new(i % 3, 2 + i % 3, i % 2, 2 + i % 3, i % 4 == 0 ? 1 : 0, i % 2, i % 2, 30, 13, 2, 9, 2, 260, 3, 2), new(4, 9, 5, 7, 3, 3, 3, 86, 38, 7, 26, 6, 850, 7, 3),
             11, 58, 3, 3, [new(false, "3:41", false, 9, Goal.Kickoff), new(false, i % 2 == 0 ? "0:38" : "1:52", i % 2 == 0, 40, i % 3 == 0 ? Goal.Gave : Goal.Forward)]))]);
     }
 

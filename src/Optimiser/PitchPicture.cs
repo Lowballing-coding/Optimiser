@@ -15,6 +15,7 @@ public sealed class PitchPicture : FrameworkElement
     {
         ["Car control"] = new(new(190, 270), -20, null, new(0, 0), new(400, 160), "Turn your car to match it", ""),
         ["Pop-ups"] = new(new(150, 302), -16, new(292, 246), new(440, 60), new(588, 200), "Pop it up here", "Follow it into the air"),
+        ["First touches"] = new(new(170, 320), -34, new(340, 170), new(390, 100), new(440, 150), "Let go of boost, then touch", "Close enough to touch again"),
         ["Shooting"] = new(new(170, 300), -22, new(310, 244), new(450, 190), new(588, 172), "Hit the middle of it", "Aim for the corner"),
         ["Aerials"] = new(new(180, 320), -38, new(380, 150), new(480, 90), new(588, 205), "Meet it up here", "Down into the goal"),
         ["Defence"] = new(new(92, 170), 20, new(420, 262), new(240, 300), new(20, 215), "Their shot", "Get in its way, then clear"),
