@@ -12,6 +12,7 @@ public record Lesson(string Id, string Title, string Skill, string Why, string R
 // - What each rank gets wrong and should practise, by ApparentlyJack, and defence with ViolentPanda (dignitas.gg)
 // - 2v2, shadowing, back post, kickoff and replay review guides (boostroom.com, gamersrdy.com, dignitas.gg)
 // - "Dear Diamonds, stop hitting the ball" (r/RocketLeagueSchool)
+// - "Look at your opponent's car", @dakwithano on TikTok, which Peter asked for (2026-12-23). The drill is ours.
 // - 21,588 matches by rank: Smithies et al., Scientific Reports 2021 (PMC8481284). It's 1v1 only, so the words say so.
 // - 242,000 League of Legends matches by place in the sitting: Sapienza et al. 2018 (PMC6030337)
 public static class Lessons
@@ -33,6 +34,11 @@ public static class Lessons
             "Car under the ball means high. I stay down until it's hit.",
             "Roll the ball at your goal from different angles, say high or low out loud before it gets to you, and stay on the ground until you're sure.",
             "Did you jump before they hit it? What was their car telling you?"),
+        new("watch", "Watch their car, not just the ball", "Defence",
+            "It's easy to assume what someone's about to do instead of looking at what they're doing. Which way their car faces, how fast it's going and whether it's boosting tell you if they can get there, and where they can send the ball. Reading that is a skill of its own, so expect to get some wrong at first.",
+            "Which way are they facing, how fast, and are they boosting?",
+            "Practise looking away from the ball. After each touch, turn ball cam off for a second, look at the far goal, then turn it back on and carry on without losing the ball.",
+            "Pause three seconds before each of their goals. What was their car telling you, and what had you assumed?"),
         new("clears", "Clear to the side, never across goal", "Defence",
             "A clear into the middle lands in front of someone facing your net. The corner, the side wall, or high and wide all buy time, even when the hit is a poor one.",
             "From our end it goes wide, every time.",
