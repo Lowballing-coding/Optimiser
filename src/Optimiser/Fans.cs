@@ -9,7 +9,8 @@ public record FanCurve(int[] Cpu, int[] Gpu);
 public static class Fans
 {
     public const string ModeSetting = "LaptopMode", KeepSetting = "LaptopKeep", CurveSetting = "FanCurveOn", SpeedsSetting = "FanCurveSpeeds",
-        GamingSetting = "ExtremeForGames", BeforeSetting = "LaptopModeBeforeGame";
+        GamingSetting = "ExtremeForGames", BeforeSetting = "LaptopModeBeforeGame",
+        BatterySetting = "SuperBatteryUnplugged", BeforeBatterySetting = "LaptopModeBeforeBattery";
     public const int TooHot = 95, HotChecks = 3; // checked every 5 seconds
     const byte Boost = 0x98, BoostBit = 0x80, CpuTemps = 0x69, CpuSpeeds = 0x72, GpuTemps = 0x81, GpuSpeeds = 0x8A;
 
@@ -113,6 +114,7 @@ public static class Fans
             {
                 Settings.SetText(ModeSetting, mode.ToString());
                 Settings.SetText(BeforeSetting, null);
+                Settings.SetText(BeforeBatterySetting, null);
             }
             if (mode == LaptopMode.Silent) Settings.Set(CurveSetting, false);
             else if (Settings.Get(CurveSetting, false)) UseCurve(Saved());
@@ -138,6 +140,30 @@ public static class Fans
                 Settings.SetText(BeforeSetting, null);
                 // Only if it's still in Extreme: a mode picked in MSI Center since, or a restart, stays.
                 if (Enum.TryParse<LaptopMode>(before, out var mode) && Msi.Current() is { Mode: LaptopMode.Extreme }) UseMode(mode, picked: false);
+            }
+        }
+    }
+
+    // With "Super Battery when unplugged" on: MSI's Super Battery while the charger's out, then the mode from before. Unplugging
+    // mid-game goes back to the mode from before the game, and ForGame raises it again once it's plugged in.
+    public static void ForBattery(bool unplugged)
+    {
+        lock (gate)
+        {
+            var before = Settings.GetText(BeforeBatterySetting);
+            if (unplugged)
+            {
+                if (before != null || !Settings.Get(BatterySetting, false)) return;
+                if (Msi.Current() is not { Mode: not LaptopMode.SuperBattery and var mode }) return;
+                Settings.SetText(BeforeBatterySetting, Settings.GetText(BeforeSetting) ?? mode.ToString()); // first, so a crash still gets it put back
+                Settings.SetText(BeforeSetting, null);
+                UseMode(LaptopMode.SuperBattery, picked: false);
+            }
+            else if (before != null)
+            {
+                Settings.SetText(BeforeBatterySetting, null);
+                // Only if it's still in Super Battery: a mode picked in MSI Center since stays.
+                if (Enum.TryParse<LaptopMode>(before, out var mode) && Msi.Current() is { Mode: LaptopMode.SuperBattery }) UseMode(mode, picked: false);
             }
         }
     }

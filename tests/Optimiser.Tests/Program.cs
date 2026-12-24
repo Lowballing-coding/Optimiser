@@ -7,6 +7,12 @@ using Microsoft.Win32;
 using Optimiser;
 using Optimiser.Tests;
 
+if (args is ["--idle"]) // the background app the checks slow down and pause
+{
+    Thread.Sleep(TimeSpan.FromMinutes(2));
+    return;
+}
+
 const string sub = @"Software\OptimiserSelfTest";
 const string key = @"HKEY_CURRENT_USER\" + sub;
 const string state = key + @"\State";
@@ -167,6 +173,20 @@ using (var k = Registry.CurrentUser.CreateSubKey(sub + @"\Store\3")) k.SetValue(
 Check(Games.FromRegistry(key + @"\Store", "path", "gameName", "GOG").SequenceEqual([new Game("The Witcher", @"C:\Games\Witcher", "GOG")])
       && Games.FromRegistry(key + @"\Store", "path", null, "GOG")[0].Name == "Witcher" && Games.FromRegistry(key + @"\None", "path", null, "GOG").Count == 0,
       "GOG, EA and Ubisoft games found from their registry keys, without add-ons or Windows' own folders");
+using (var k = Registry.CurrentUser.CreateSubKey(sub + @"\Store\1")) k.SetValue("UninstallString", @"""C:\ProgramData\Battle.net\Agent\Blizzard Uninstaller.exe"" --lang=enGB --uid=wow");
+using (var k = Registry.CurrentUser.CreateSubKey(sub + @"\Store\4"))
+{
+    k.SetValue("path", @"C:\Games\Battle.net");
+    k.SetValue("UninstallString", @"""C:\ProgramData\Battle.net\Agent\Blizzard Uninstaller.exe"" --lang=enGB --uid=battle.net");
+}
+Check(Games.FromRegistry(key + @"\Store", "path", "gameName", "Battle.net", Games.BattleNet).SequenceEqual([new Game("The Witcher", @"C:\Games\Witcher", "Battle.net")]),
+      "Battle.net games picked out of the installed programs, without Battle.net itself");
+var xboxDrive = Directory.CreateDirectory(Path.Combine(epic, "xbox")).FullName;
+Directory.CreateDirectory(Path.Combine(xboxDrive, "XboxGames", "Halo Infinite", "Content"));
+Directory.CreateDirectory(Path.Combine(xboxDrive, "XboxGames", "GameSave"));
+File.WriteAllBytes(Path.Combine(xboxDrive, ".GamingRoot"), [.. "RGBX"u8, 1, 0, 0, 0, .. System.Text.Encoding.Unicode.GetBytes("XboxGames\0")]);
+Check(Games.Xbox(xboxDrive).SequenceEqual([new Game("Halo Infinite", Path.Combine(xboxDrive, "XboxGames", "Halo Infinite"), "Xbox")]) && Games.Xbox(epic).Count == 0,
+      "Xbox games found from the drive's .GamingRoot");
 
 List<Game> library = [new("Hades", @"C:\Games\Hades", "Steam")];
 Check(Games.ForExe(@"C:\Games\Hades\x64\Hades.exe", library)?.Name == "Hades", "a game's program is matched to the game");
@@ -315,7 +335,8 @@ using (var stress = new GpuStress(software: true))
     stress.Inject = true;
     Check(stress.Run(TimeSpan.FromSeconds(10)).Verdict == Verdict.Errors, "the GPU test catches a wrong answer");
 }
-Check(Overclock.Parse("120,400") == (120, 400) && Overclock.Parse("bad") == null && Overclock.Parse(null) == null, "saved offsets read back");
+Check(Overclock.Parse("120,400") == (120, 400, 0) && Overclock.Parse("150,0,1485") == (150, 0, 1485) && Overclock.Parse("1,2,x") == null
+      && Overclock.TopOf((150, 0, 1485), (150, 0)) == 1485 && Overclock.TopOf((150, 0, 1485), (0, 0)) == 0 && Overclock.Parse("bad") == null && Overclock.Parse(null) == null, "saved offsets read back");
 Check(System.Runtime.InteropServices.Marshal.SizeOf<NvGpu.ClockOffset>() == 24, "Nvidia's clock offset is the size its driver expects");
 Check(NvGpu.Open(out var noGpu) == null && noGpu != null, "no Nvidia GPU explains itself");
 
@@ -842,6 +863,40 @@ var evening = Enumerable.Range(0, 8).Select(i => five[0] with { Time = monday.Ad
 Check(Coach.Sittings([.. evening, five[0] with { Time = monday.AddHours(5) }]) is [(_, 1, 0), .., (_, 8, 3), (_, 1, 0)], "a break of half an hour starts a new sitting");
 Check(Coach.WhenBest(evening).Count == 0 && Coach.WhenBest([.. evening, .. evening.Select(m => m with { Time = m.Time.AddDays(1) })]) is [var fade] && fade.Contains("100% of 8 matches") && fade.EndsWith("fourth."),
       "the coach says when you win less, once there are enough matches");
+var calm = new Reading(70, 90, 1500, 1800, 100, 125, 4, 8, 40, 16, 32, true, false, 100, Stats.SwPowerCap, 130, 2300, 4);
+// Results against ping, FPS and heat: silent until there's enough, and luck isn't called a cause.
+List<Played> Pinged(int count, int bad, Func<int, bool> won) => [.. Enumerable.Range(0, count).Select(i => five[0] with { Time = monday.AddDays(i), Goals = null, Ping = i < bad ? 70 : 20, Won = won(i) })];
+Check(Coach.WhenBest(Pinged(24, 9, i => i >= 9)).Count == 0
+      && Coach.WhenBest(Pinged(30, 12, i => i >= 12)) is [var pinged] && pinged.Contains("0% of 12 matches") && pinged.EndsWith("the ping is worth fixing.")
+      && Coach.WhenBest(Pinged(30, 12, i => i % 2 == 0)) is [var lucky] && lucky.EndsWith("don't blame the ping."), "the coach only blames the ping when it's more than luck");
+Check(Coach.With(five[0], [new(monday, calm, 240, 20), new(monday, calm with { GpuTemp = 80 }, 260, null)]) is { Fps: 250, Ping: 20, Heat: 75 } && Coach.With(five[0], []) is { Fps: null, Heat: null },
+      "a match keeps how the laptop was doing");
+
+// Saved replays: read by the bundled reader, and opened in the game only when no match is on.
+var replay = Replays.Read(Path.Combine(AppContext.BaseDirectory, "rumble.replay"));
+Check(replay is { Error: null, Size: 3, Blue: 5, Orange: 2, Goals: [{ Frame: 441, Clock: 285, Team: 1, Player: "Cakeboss" }, ..] } && replay.Goals.Count == 7
+      && replay.Players.Single(p => p.Name == "SilentWarrior") is { Team: 0 } silent && Math.Abs(silent.Behind / silent.Seconds - 0.694) < 0.01, "a replay's goals and time behind the ball");
+var fromYou = new ReplayRow(replay, "76561198041729340"); // an Orange player
+Check(fromYou.Title.StartsWith("2-5, ") && fromYou.Behind.StartsWith("Behind the ball: you 69%") && fromYou.Goals[0] is { Ours: true, Label: "4:45 yours" }, "shown from your own side");
+File.WriteAllText(Path.Combine(temp, "broken.replay"), "not a replay");
+Check(Replays.Read(Path.Combine(temp, "broken.replay")).Error != null && new ReplayRow(Replays.Read(Path.Combine(temp, "broken.replay")), null).Goals.Count == 0, "a file that isn't a replay says so");
+var gate = new ReplayGate();
+JsonObject State(bool on) => new() { ["Game"] = new JsonObject { ["bReplay"] = on } };
+gate.On("UpdateState", State(false));
+gate.On("UpdateState", State(true)); // the replay of a goal
+Check(gate.Busy && gate.Open == null, "a goal's replay in a match isn't a saved one");
+gate.On("MatchDestroyed", []);
+Check(!gate.Busy, "leaving the match frees it");
+gate.Asked = "a";
+gate.On("MatchCreated", []);
+gate.On("ReplayCreated", []);
+gate.On("UpdateState", State(true));
+Check(gate is { Busy: false, Open: "a", Asked: null }, "the replay asked for is open");
+gate.On("MatchDestroyed", []);
+gate.On("MatchCreated", []);
+Check(gate is { Busy: true, Open: null }, "and a match after it closes the gate");
+Check(Coach.Jump("a", 100).Result != null, "nothing is sent without the game");
+
 Check(Coach.PlayerId("Log: Command line: -AUTH_TYPE=x -epicuserid=abcdef1234 -epiclocale=en") == "abcdef1234" && Coach.PlayerId("nothing") == null && Coach.PlayerId(null) == null,
       "your player id comes from the game's log");
 Check(Coach.IsOn("Port=49123\r\nPacketSendRate=10\r\n") && !Coach.IsOn("; PacketSendRate=10\nPacketSendRate=0") && !Coach.IsOn(null), "the Stats API is on only with a send rate");
@@ -1000,6 +1055,87 @@ Check(Heat.Hottest([new("TZ00", 95), new("CPU", 61), new("GPU", 55)]) is { Name:
 var (busy, top) = Heat.TopProcesses(TimeSpan.FromMilliseconds(300));
 Check(busy is >= 0 and <= 100 && top.Length <= 5, "the busiest processes over a moment");
 
+// FPS limits: what was typed, and the driver's structures at the sizes Nvidia's headers give them.
+Check(FpsLimit.Read(" 141 ", out var typed) && typed == 141 && FpsLimit.Read("", out typed) && typed == null && !FpsLimit.Read("5", out _) && !FpsLimit.Read("fast", out _),
+      "an FPS limit read, or none");
+Check((NvProfiles.SettingSize, NvProfiles.AppSize, NvProfiles.ProfileSize) == (0x3020, 0x3008, 0x1014), "Nvidia's profile structures are the right size");
+Check(Throws(() => new NvProfiles().Dispose()), "a PC without an Nvidia driver says so");
+
+// Stutter finder: which frames count, and what gets the blame.
+Check(Stutters.Long([.. Enumerable.Repeat(8.0, 50), 90, 300, 1500]).SequenceEqual([90, 300]) && Stutters.Long([.. Enumerable.Repeat(80.0, 50)]).Count == 0,
+      "long frames stand out from the ones around them, and a slow game isn't all stutters");
+Check(Stutters.Cause([calm], "chrome", 12, true).Contains("shaders") && Stutters.Cause([calm], "chrome", 12, false).StartsWith("chrome")
+      && Stutters.Cause([calm, calm with { VramUsedGb = 7.9 }], "chrome", 1, false).Contains("memory") && Stutters.Cause([calm with { CpuLoad = 97 }], null, 0, false).Contains("CPU was full")
+      && Stutters.Cause([calm with { GpuLimits = Stats.HwThermalSlowdown }], null, 0, false).StartsWith("Heat") && Stutters.Cause([calm], null, 0, false).Contains("the game itself")
+      && Stutters.Cause([], null, 0, false).Contains("the game itself"), "a stutter's likely cause");
+var stutterRows = StutterRow.From([new(default, "A", 80, "x"), new(default, "A", 90, "x"), new(default, "B", 300, "y"), new(default, "B", 100, "y")]);
+Check(stutterRows is [{ Game: "B", Count: "1 big, 1 small", Worst: 300 }, { Game: "A", Count: "2 small" }], "stutters grouped by cause, big ones first");
+Check(Heat.Usage(new() { [1] = ("a", TimeSpan.Zero), [2] = ("a", TimeSpan.Zero), [3] = ("b", TimeSpan.Zero) },
+          new() { [1] = ("a", TimeSpan.FromSeconds(1)), [2] = ("a", TimeSpan.FromSeconds(1)), [3] = ("b", TimeSpan.FromSeconds(1)), [4] = ("c", TimeSpan.FromSeconds(9)) }, TimeSpan.FromSeconds(1))
+      is [{ Name: "a" }, { Name: "b" }], "a program's processes are added up");
+
+// Testing a switch across sessions, with a pretend one.
+List<TestRun> Runs(double[] on, double[] off) => [.. on.Select(a => new TestRun("G", a, true)), .. off.Select(a => new TestRun("G", a, false)), new("Other", 500, true)];
+Check(SwitchTest.Judge(Runs([110, 111, 109, 112, 110, 111], [100, 101, 99, 100, 102, 100])) is ("Faster", var faster) && faster.StartsWith("10")
+      && SwitchTest.Judge(Runs([100, 101, 99], [110, 111, 109])).Verdict == "Slower" && SwitchTest.Judge(Runs([100, 120, 90], [105, 95, 112])).Verdict == "Can't tell"
+      && SwitchTest.Judge(Runs([100, 101], [110, 111, 109])).Detail.StartsWith("Not enough"), "a switch test's verdict");
+var pretend = false;
+var flips = "";
+Optimisation[] switches = [new() { Name = "Pretend", Description = "", Group = "", IsOn = () => pretend, TurnOn = () => { pretend = true; flips += "1"; }, TurnOff = () => { pretend = false; flips += "0"; } }];
+FpsSession Played(double average, int seconds = 600) => new("G", DateTime.Now, seconds, average, 200, null, null, true, [], 1);
+SwitchTest.Start(switches[0]);
+SwitchTest.Add([Played(50, 60)], false, switches);
+SwitchTest.Add([Played(50)], true, switches);
+Check(SwitchTest.Current()!.Runs.Count == 0 && flips == "", "short sessions and ones on battery don't count");
+TrialResult? trialResult = null;
+for (var i = 0; i < SwitchTest.Sessions; i++)
+{
+    Check(trialResult == null && SwitchTest.Current()!.Runs.Count(r => r.On) is >= 0 and <= 6, "the test goes on");
+    trialResult = SwitchTest.Add([Played(pretend ? 110 + i % 3 : 100 + i % 3)], false, switches);
+}
+Check(trialResult is { Verdict: "Faster", Game: "G" } && trialResult.Detail.Contains("6 sessions on, 6 off") && flips == "101010" && !pretend && SwitchTest.Current() == null && SwitchTest.Results().Count == 1,
+      "12 sessions, off, on, on, off, then the switch goes back how it was");
+SwitchTest.Start(switches[0]);
+SwitchTest.Add([Played(100)], false, switches);
+Check(pretend && SwitchTest.Stop(switches)?.Verdict == "Can't tell" && !pretend && SwitchTest.Current() == null, "stopping early puts it back too");
+
+// Game settings check, on the lines the games write.
+Check(GameCheck.CallOfDuty("""
+    FSRFrameInterpolation:0.0 = "true" // true or false
+    VSync:0.0 = "Disabled" // 100%, 50%
+    Brightness:1.0 = 0.500000 // -0.5 to 0.5
+    """).Select(t => t.What).SequenceEqual(["Frame generation is on", "Brightness is at its highest"]) && GameCheck.CallOfDuty("VSync:0.0 = \"100%\"").Count == 1
+      && GameCheck.CallOfDuty("Brightness:1.0 = \"-0.1\"\nVSync").Count == 0, "Call of Duty's lag and colour problems found, and nothing else");
+Check(GameCheck.RocketLeague("[Other]\r\nUseVsync=False\r\n[SystemSettings]\r\nBloom=True\r\nUseVsync=True\r\n").Count == 1
+      && GameCheck.RocketLeague("[SystemSettings]\r\nUseVsync=False\r\n[Mobile]\r\nUseVsync=True\r\n").Count == 0, "Rocket League's V-Sync read from the right section");
+
+// Background apps: paused and slowed for a game, then put back, on a program started for it.
+Check(BackgroundApps.Allowed(@"C:\Users\me\AppData\Local\Discord\app-1.0\Discord.exe", []) && !BackgroundApps.Allowed(Environment.SystemDirectory + @"\svchost.exe", [])
+      && !BackgroundApps.Allowed(@"C:\Program Files\NVIDIA Corporation\NVIDIA App\NVIDIA App.exe", []) && !BackgroundApps.Allowed(@"D:\Games\X\tool.exe", [new("X", @"D:\Games\X", "Steam")]),
+      "background apps leave Windows, drivers and games alone");
+var idle = Path.GetFileName(Environment.ProcessPath!);
+using (var spare = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--idle") { CreateNoWindow = true, UseShellExecute = false })!)
+{
+    bool Frozen()
+    {
+        using var p = System.Diagnostics.Process.GetProcessById(spare.Id);
+        return p.Threads.Count > 0 && p.Threads.Cast<System.Diagnostics.ProcessThread>().All(t => t.ThreadState == System.Diagnostics.ThreadState.Wait && t.WaitReason == System.Diagnostics.ThreadWaitReason.Suspended);
+    }
+    BackgroundApps.Pick(idle, Quieten.Pause, playing: false);
+    Check(!Frozen(), "a pick waits for a game");
+    BackgroundApps.Match(true, []);
+    Check(Frozen(), "and pauses the app when one starts");
+    BackgroundApps.Match(true, []);
+    BackgroundApps.Release(); // as after a crash
+    Check(!Frozen() && Settings.GetList("BackgroundAppsHeld").Length == 0, "it carries on after, however often it was asked to pause");
+    BackgroundApps.Pick(idle, Quieten.Slow, playing: true);
+    Check(!Frozen() && Settings.GetList("BackgroundAppsHeld") is [var slowed] && slowed.EndsWith("Slow"), "slowing down doesn't pause");
+    BackgroundApps.Pick(idle, Quieten.Leave, playing: true);
+    Check(Settings.GetList("BackgroundAppsHeld").Length == 0 && Settings.GetList("BackgroundApps").Length == 0, "and leaving it alone puts it back mid-game");
+    spare.Kill();
+    spare.WaitForExit();
+}
+
 // MSI's modes, on a pretend laptop: memory by address, with one address that can refuse writes.
 var realCall = Msi.Call;
 Dictionary<byte, byte> ec = new() { [Msi.Power] = 0xC4, [Msi.Fans] = 0x8D, [Msi.Saver] = 0x80 };
@@ -1071,6 +1207,34 @@ Check(Msi.Current() is (LaptopMode.SuperBattery, false), "a mode picked mid-game
 Settings.Set(Fans.GamingSetting, false);
 Fans.UseMode(LaptopMode.Extreme);
 
+// Super Battery when unplugged, on its own and in the middle of a game.
+Fans.ForBattery(true);
+Check(Msi.Current() is (LaptopMode.Extreme, false), "unplugging leaves the mode alone with the switch off");
+Settings.Set(Fans.BatterySetting, true);
+Fans.ForBattery(true);
+Check(Msi.Current() is (LaptopMode.SuperBattery, false) && Settings.GetText(Fans.ModeSetting) == "Extreme", "unplugging goes to Super Battery without changing your pick");
+Fans.ForBattery(true); // another battery level
+Fans.ForBattery(false);
+Check(Msi.Current() is (LaptopMode.Extreme, false), "and plugging in puts your mode back");
+Fans.UseMode(LaptopMode.Balanced);
+Settings.SetText(Fans.BeforeSetting, "Balanced"); // a game brought Extreme on
+Msi.Set(LaptopMode.Extreme);
+Fans.ForBattery(true);
+Fans.ForGame(false);
+Fans.ForBattery(false);
+Check(Msi.Current() is (LaptopMode.Balanced, false), "a game closed on battery doesn't bring Extreme Performance back");
+Fans.ForBattery(true);
+Fans.UseMode(LaptopMode.Silent);
+Fans.ForBattery(false);
+Check(Msi.Current() is (LaptopMode.Silent, false), "a mode picked on battery stays");
+Settings.Set(Fans.BatterySetting, false);
+
+Check(Msi.ChargeLimit() == null && Throws(() => Msi.SetChargeLimit(80)) && ec.GetValueOrDefault(Msi.Charge) == 0, "no charge limit where the laptop doesn't have one");
+ec[Msi.Charge] = 0xE4;
+Check(Msi.ChargeLimit() == 100, "charge limit read");
+Msi.SetChargeLimit(80);
+Check(ec[Msi.Charge] == 0xD0 && Msi.ChargeLimit() == 80 && Throws(() => Msi.SetChargeLimit(5)) && ec[Msi.Charge] == 0xD0, "charge limit set, and only to one of MSI's");
+
 (ec[Msi.CpuTemp], ec[Msi.GpuTemp]) = (61, 0);
 Check(Msi.Known && Heat.Zones() is [{ Name: "CPU", Celsius: 61 }, .. var others] && others.All(z => z.Name != "GPU") && Heat.CpuTemp() == 61,
       "MSI's CPU sensor is read, and a sleeping GPU's 0 isn't a temperature");
@@ -1138,6 +1302,7 @@ Check(Health.Score(healthy) == 100 && Health.Score(poorly) < 20 && Health.Items(
 Check(Health.Items(null, DateTime.Now, 0, 0, 0, null, false, DateTime.Now, "560.94", "566.36")[0].Points == 0
       && Health.Items(null, DateTime.Now.AddDays(-400), 0, 0, 0, null, false, DateTime.Now, "566.36", "566.36")[0].Points == 20,
       "health score: the driver counts against Nvidia's newest when that's known, not its age");
+Check(Health.Score(Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, memoryIntegrity: false)) == 100, "Memory Integrity is shown without costing any points");
 Check(Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 1, ramSlots: 2)[0] is { Name: "Memory", Points: 0 }
       && Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 2, ramSlots: 2)[0].Points == 15
       && Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 1, ramSlots: 1).Count == 1,

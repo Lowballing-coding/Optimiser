@@ -24,6 +24,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Build the replay reader (Rust comes with the runner)
+        run: cargo build --release --locked --manifest-path src/Replay/Cargo.toml
+
       - name: Self-checks
         run: dotnet run --project tests/Optimiser.Tests -c Release
 
@@ -38,7 +41,7 @@ jobs:
         run: |
           $app = Start-Process out/Optimiser.exe -ArgumentList '--snapshot', "$PWD/snapshots" -Wait -PassThru
           Get-ChildItem snapshots
-          if ($app.ExitCode -ne 0 -or (Get-ChildItem snapshots/*.png).Count -ne 33) { exit 1 }
+          if ($app.ExitCode -ne 0 -or (Get-ChildItem snapshots/*.png).Count -ne 36) { exit 1 }
 
       # Claude can't download Actions artifacts from its sandbox, but it can fetch a git branch.
       - name: Share snapshots on the "snapshots" branch

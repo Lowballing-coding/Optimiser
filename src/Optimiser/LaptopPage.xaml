@@ -111,7 +111,7 @@
       </ScrollViewer>
 
       <Border Grid.Column="1" Background="{StaticResource Rail}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="SideScroller" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,26,28,28">
             <DockPanel>
               <Grid Width="104" Height="104" Margin="0,0,20,0">
@@ -137,7 +137,7 @@
                 <TextBlock x:Name="GpuHeat" Style="{StaticResource MutedText}" FontSize="13" />
               </StackPanel>
             </DockPanel>
-            <Border Style="{StaticResource Panel}" Padding="0,20,0,0">
+            <Border Style="{StaticResource Panel}" Padding="0,20">
               <StackPanel>
                 <DockPanel>
                   <CheckBox x:Name="BoostSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" Click="OnBoost" AutomationProperties.Name="Cooler Boost" />
@@ -153,6 +153,30 @@
                     <TextBlock Text="Keep after a restart or sleep" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,0"
                                Text="The laptop forgets its mode and curve, so Optimiser puts back what you last picked here. Not Cooler Boost." />
+                  </StackPanel>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Padding="0,20,0,0">
+              <StackPanel>
+                <StackPanel x:Name="ChargePanel" Margin="0,0,0,18">
+                  <TextBlock Text="Stop charging at" FontWeight="SemiBold" />
+                  <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,10"
+                             Text="A battery kept full on the charger wears out sooner. 60% or 80% is kinder if the laptop mostly stays plugged in. Charging starts again 10% lower." />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                    <StackPanel x:Name="ChargePicker" Orientation="Horizontal">
+                      <RadioButton Style="{StaticResource Segment}" GroupName="Charge" Content="60%" Tag="60" Click="OnCharge" AutomationProperties.Name="Stop charging at 60%" />
+                      <RadioButton Style="{StaticResource Segment}" GroupName="Charge" Content="80%" Tag="80" Click="OnCharge" AutomationProperties.Name="Stop charging at 80%" />
+                      <RadioButton Style="{StaticResource Segment}" GroupName="Charge" Content="100%" Tag="100" Click="OnCharge" AutomationProperties.Name="Stop charging at 100%" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <DockPanel>
+                  <CheckBox x:Name="BatterySwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" Click="OnBattery" AutomationProperties.Name="Super Battery when unplugged" />
+                  <StackPanel>
+                    <TextBlock Text="Super Battery when unplugged" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,0"
+                               Text="Switches by itself when the charger comes out, and back to the mode from before when it goes in." />
                   </StackPanel>
                 </DockPanel>
               </StackPanel>

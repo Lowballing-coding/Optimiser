@@ -432,6 +432,9 @@
             <Border x:Name="Details" Grid.Column="2" Background="{StaticResource Rail}">
               <DockPanel Margin="26,24,26,24">
                 <Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" Margin="0,16,0,0" Content="{Binding Action}" IsEnabled="{Binding CanAct}" Click="OnDetailsButton" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" Margin="0,16,0,0" Content="Test it in my games" Click="OnTestSwitch"
+                        Visibility="{Binding CanTest, Converter={StaticResource Vis}}"
+                        ToolTip="Optimiser flips this between your normal gaming sessions and works out whether it makes them faster. It takes 12 sessions of 5 minutes or more in one game, then goes back to how it is now." />
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <StackPanel>
                     <TextBlock Text="{Binding Name}" Style="{StaticResource Figure}" FontSize="20" TextWrapping="Wrap" />
@@ -471,13 +474,13 @@
             <TextBlock x:Name="GameHint" Style="{StaticResource PageSub}" />
           </StackPanel>
         </DockPanel>
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <ScrollViewer x:Name="GamesScroll" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,0,32,28">
           <TextBlock Style="{StaticResource Hint}" MaxWidth="780" HorizontalAlignment="Left" Margin="0"
-                     Text="Optimiser finds your Steam, Epic, EA, Ubisoft and GOG games by itself. While one is running it switches on the gaming profile from the Optimisations page, and puts your normal settings back when the game closes. Turn a game's switch off if you don't want the gaming profile for it." />
+                     Text="Optimiser finds your Steam, Epic, EA, Ubisoft, GOG, Battle.net and Xbox games by itself. While one is running it switches on the gaming profile from the Optimisations page, and puts your normal settings back when the game closes. Turn a game's switch off if you don't want the gaming profile for it." />
           <TextBlock x:Name="GameCount" Style="{StaticResource GroupTitle}" />
           <TextBlock x:Name="NoGames" Style="{StaticResource MutedText}" Visibility="Collapsed" Margin="2,18,0,0"
-                     Text="No games found yet. If you play something from the Xbox app, Battle.net or anywhere else, add the folder it's installed in." />
+                     Text="No games found yet. If you play something, add the folder it's installed in." />
           <ItemsControl x:Name="GameList">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -487,6 +490,12 @@
                       <Border Style="{StaticResource Badge}" Visibility="{Binding Running, Converter={StaticResource Vis}}">
                         <TextBlock Text="Running" Foreground="{StaticResource Good}" />
                       </Border>
+                      <StackPanel Orientation="Horizontal" Margin="16,0,0,0" Visibility="{Binding CanLimit, Converter={StaticResource Vis}}"
+                                  ToolTip="The most FPS the Nvidia driver lets this game draw. A little under the screen's refresh rate keeps G-Sync working, and a lower one keeps the laptop cooler. Empty for no limit. It takes effect the next time the game starts.">
+                        <TextBlock Text="FPS limit" Style="{StaticResource MutedText}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox Style="{StaticResource Field}" Width="76" MaxLength="4" Tag="None" Text="{Binding Limit, Mode=OneWay}"
+                                 LostKeyboardFocus="OnLimit" KeyDown="OnLimitKey" AutomationProperties.Name="{Binding LimitName}" />
+                      </StackPanel>
                       <Button Style="{StaticResource SecondaryButton}" Padding="14,6" Margin="10,0,0,0" Content="Remove"
                               Click="OnRemoveGame" ToolTip="Take this off the list if it isn't a game" />
                       <CheckBox Style="{StaticResource Switch}" Margin="16,0,0,0" IsChecked="{Binding ProfileOn, Mode=OneWay}"
@@ -498,6 +507,45 @@
                       <TextBlock Text="{Binding Game.Detail}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,4,0,0"
                                  TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Game.Folder}" />
                     </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Game settings check" Style="{StaticResource GroupTitle}" />
+          <TextBlock x:Name="TipNote" Style="{StaticResource Hint}" MaxWidth="780" HorizontalAlignment="Left" />
+          <ItemsControl x:Name="TipList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Panel}" Padding="0,14">
+                  <DockPanel>
+                    <TextBlock Text="{Binding Where}" Style="{StaticResource MutedText}" FontSize="13" Width="130" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding What}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Why}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,3,0,0" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Background apps while you play" Style="{StaticResource GroupTitle}" />
+          <TextBlock Style="{StaticResource Hint}" MaxWidth="780" HorizontalAlignment="Left"
+                     Text="Pick what happens to an app that's open when a game starts. Slow down keeps it on the CPU's efficiency cores, out of the game's way. Pause freezes it completely, so not one you talk, listen or record with. Both go back when the game closes, and nothing is ever closed. Your busiest apps are first." />
+          <TextBlock x:Name="NoBackground" Style="{StaticResource MutedText}" Visibility="Collapsed" Text="No other apps are open right now." />
+          <ItemsControl x:Name="BackgroundList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Panel}" Padding="0,9">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" Margin="20,0,0,0">
+                      <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" GroupName="{Binding App.Exe}" Content="Leave alone" Tag="Leave" IsChecked="{Binding Leave, Mode=OneWay}" Click="OnBackground" AutomationProperties.Name="{Binding LeaveName}" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="{Binding App.Exe}" Content="Slow down" Tag="Slow" IsChecked="{Binding Slow, Mode=OneWay}" Click="OnBackground" AutomationProperties.Name="{Binding SlowName}" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="{Binding App.Exe}" Content="Pause" Tag="Pause" IsChecked="{Binding Pause, Mode=OneWay}" Click="OnBackground" AutomationProperties.Name="{Binding PauseName}" />
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding App.Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding App.Exe}" />
                   </DockPanel>
                 </Border>
               </DataTemplate>
@@ -615,6 +663,61 @@
                         <TextBlock Text="{Binding Game}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Flag}" Foreground="{StaticResource Warn}" FontSize="12.5" Margin="0,3,0,0" TextWrapping="Wrap"
                                    Visibility="{Binding HasFlag, Converter={StaticResource Vis}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- One switch flipped between real sessions -->
+          <Border Style="{StaticResource Panel}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="TrialStop" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Stop the test" VerticalAlignment="Top" Margin="20,0,0,0" Click="OnStopTest"
+                        ToolTip="Puts the switch back how it was and keeps what's been learnt so far" />
+                <StackPanel>
+                  <TextBlock x:Name="TrialTitle" Style="{StaticResource PanelTitle}" Margin="0" />
+                  <TextBlock x:Name="TrialNote" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,14" MaxWidth="620" HorizontalAlignment="Left" LineHeight="19" />
+                </StackPanel>
+              </DockPanel>
+              <ItemsControl x:Name="TrialList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,12">
+                      <TextBlock DockPanel.Dock="Left" Width="100" Text="{Binding Verdict}" FontWeight="SemiBold" />
+                      <StackPanel>
+                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Switch, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" in " /><Run Text="{Binding Game, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,3,0,0" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Long frames from real play, grouped by game and likely cause -->
+          <Border x:Name="StutterPart" Style="{StaticResource Panel}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="StutterClear" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Clear" VerticalAlignment="Top" Margin="20,0,0,0" Click="OnClearStutters"
+                        ToolTip="Start again, for example after changing something" />
+                <StackPanel>
+                  <TextBlock Text="Stutter finder" Style="{StaticResource PanelTitle}" Margin="0" />
+                  <TextBlock x:Name="StutterNote" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,14" MaxWidth="620" HorizontalAlignment="Left" LineHeight="19" />
+                </StackPanel>
+              </DockPanel>
+              <ItemsControl x:Name="StutterList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,12">
+                      <TextBlock DockPanel.Dock="Right" Width="100" Text="{Binding Longest}" Style="{StaticResource MutedText}" FontSize="13" VerticalAlignment="Center" />
+                      <TextBlock DockPanel.Dock="Right" Width="120" Text="{Binding Count}" VerticalAlignment="Center" Margin="20,0,0,0" />
+                      <StackPanel>
+                        <TextBlock Text="{Binding Cause}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Game}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,3,0,0" />
                       </StackPanel>
                     </DockPanel>
                   </DataTemplate>

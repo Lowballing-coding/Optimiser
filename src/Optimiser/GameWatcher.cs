@@ -228,6 +228,7 @@ public sealed class GameWatcher : IDisposable
             bool ready, full;
             lock (running) (ready, full) = (ratesReady, fullRate); // not ready again once closing
             if (!ready) return;
+            if (!full) BackgroundApps.Release(); // before the screen changes, which waits for every app
             try
             {
                 if (Settings.Get(DesktopHzSetting, false))
@@ -296,13 +297,16 @@ public sealed class GameWatcher : IDisposable
         try
         {
             if (Settings.Get(PrioritySetting, true)) SetPriorityClass(process, HighPriorityClass);
-            if (Settings.Get(NoThrottleSetting, true))
-            {
-                var state = new PowerThrottlingState { Version = 1, ControlMask = 1 /* execution speed */, StateMask = 0 /* off */ };
-                SetProcessInformation(process, 4 /* ProcessPowerThrottling */, ref state, Marshal.SizeOf<PowerThrottlingState>());
-            }
+            if (Settings.Get(NoThrottleSetting, true)) Throttle(process, false);
         }
         finally { CloseHandle(process); }
+    }
+
+    // Windows' efficiency mode for one program: on, off, or left to Windows (null).
+    public static void Throttle(IntPtr process, bool? on)
+    {
+        var state = new PowerThrottlingState { Version = 1, ControlMask = on == null ? 0u : 1 /* execution speed */, StateMask = on == true ? 1u : 0 };
+        SetProcessInformation(process, 4 /* ProcessPowerThrottling */, ref state, Marshal.SizeOf<PowerThrottlingState>());
     }
 
     // Windows' per-app graphics setting ("High performance" in Settings > Display > Graphics), kept alongside any
@@ -320,7 +324,7 @@ public sealed class GameWatcher : IDisposable
     public static void ForgetDedicatedGpu(Backup backup, IEnumerable<Game> games) =>
         backup.Undo(Tweaks.GpuTweakName, c => File.Exists(c.Name) && Optimiser.Games.ForExe(c.Name, games) == null);
 
-    static string? ExePath(uint pid)
+    public static string? ExePath(uint pid)
     {
         var process = OpenProcess(ProcessQueryLimited, false, pid);
         if (process == IntPtr.Zero) return null;
@@ -343,6 +347,7 @@ public sealed class GameWatcher : IDisposable
             profileOn = false;
             RestorePowerMode();
         }
+        BackgroundApps.Release();
         starts.Stop();
         stops.Stop();
         starts.Dispose();

@@ -125,17 +125,22 @@ public partial class App : Application
 
         if (!e.Args.Contains("--snapshot"))
         {
+            BackgroundApps.Release(); // anything a crash left slowed or paused
             Rgb.Start(); // puts back the colour picked on the RGB page
             Overclock.Start();
             Heat.Start();
             RestoreLaptop();
-            Microsoft.Win32.SystemEvents.PowerModeChanged += (_, pe) => { if (pe.Mode == Microsoft.Win32.PowerModes.Resume) Dispatcher.InvokeAsync(RestoreLaptop); };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += (_, pe) => { 
+                if (pe.Mode == Microsoft.Win32.PowerModes.Resume) Dispatcher.InvokeAsync(RestoreLaptop);
+                else if (pe.Mode == Microsoft.Win32.PowerModes.StatusChange) Task.Run(PowerChanged); // plugged in, unplugged, or just a new battery level
+            };
             var ticks = 0;
             var everySecond = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             everySecond.Tick += (_, _) =>
             {
                 Fps.Tick(); // the frames of a game being played
                 Overlay.Tick();
+                Stutters.Tick();
                 if (++ticks % 5 != 0) return;
                 if (Watcher is { } w) Task.Run(() => KeepDesktopRate(w));
                 Task.Run(() =>
@@ -160,8 +165,21 @@ public partial class App : Application
     static async void RestoreLaptop()
     {
         await Task.Delay(TimeSpan.FromSeconds(Environment.TickCount64 < 180_000 ? 60 : 6));
-        try { await Task.Run(() => Fans.Restore(Watcher?.FullRate == true)); }
+        await Task.Run(Overclock.Wake);
+        try { await Task.Run(() => { Fans.Restore(Watcher?.FullRate == true); PowerChanged(); }); }
         catch (Exception e) { Notify($"Couldn't put your laptop mode back. {e.Message}", Forms.ToolTipIcon.Warning); }
+    }
+
+    static void PowerChanged()
+    {
+        try
+        {
+            if (!Settings.Get(Fans.BatterySetting, false)) return; // the usual case, and this comes often
+            var unplugged = Stats.OnBattery();
+            Fans.ForBattery(unplugged);
+            if (!unplugged) Watcher?.ApplyRates(); // back to the game's mode, if one's running
+        }
+        catch (Exception e) { Current.Dispatcher.InvokeAsync(() => Notify($"Couldn't switch the laptop's mode for the battery. {e.Message}", Forms.ToolTipIcon.Warning)); }
     }
 
     static bool Own(int milliseconds)
@@ -213,7 +231,19 @@ public partial class App : Application
                  : Watcher?.ProfileOn == true ? "Optimiser: gaming profile on" : "Optimiser";
         if (tray != null) tray.Text = text.Length > 127 ? text[..124] + "..." : text; // Windows' limit
         RecordFps();
+        if (Watcher is { } watcher) Task.Run(() => QuietenApps(watcher));
         GamesChanged?.Invoke();
+    }
+
+    // Once the game has had a few seconds to start: changing the screen's refresh rate waits for every app, paused ones too.
+    static async Task QuietenApps(GameWatcher watcher)
+    {
+        try
+        {
+            if (watcher.Playing.Count > 0) await Task.Delay(TimeSpan.FromSeconds(10));
+            BackgroundApps.Match(watcher.Playing.Count > 0, watcher.Games);
+        }
+        catch { } // a full registry: nothing was changed
     }
 
     // Counts frames while any game on the list runs, profile or not, and keeps the session of one that closed.
@@ -221,9 +251,25 @@ public partial class App : Application
     {
         try
         {
-            foreach (var session in Fps.Update(Watcher?.Playing ?? [], Watcher?.ProfileOn == true)) Fps.Save(session);
+            var closed = Fps.Update(Watcher?.Playing ?? [], Watcher?.ProfileOn == true);
+            foreach (var session in closed) Fps.Save(session);
+            if (closed.Count > 0 && SwitchTest.Current() != null) Task.Run(() => AddToTest(closed));
         }
         catch { } // a full registry: the session isn't kept
+    }
+
+    static void AddToTest(List<FpsSession> closed)
+    {
+        try
+        {
+            var result = SwitchTest.Add(closed, Stats.OnBattery(), Tweaks.All(Backup));
+            Current.Dispatcher.InvokeAsync(() =>
+            {
+                if (result != null) Notify($"Test finished. {result.Switch}: {result.Verdict.ToLowerInvariant()}. The Stats page has the details.");
+                GamesChanged?.Invoke();
+            });
+        }
+        catch (Exception e) { Current.Dispatcher.InvokeAsync(() => Notify($"Couldn't flip the switch being tested: {e.Message}", Forms.ToolTipIcon.Warning)); }
     }
 
     // Watcher first, so a WMI failure doesn't save a mode that isn't working. Runs off the UI thread: turning

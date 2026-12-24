@@ -78,6 +78,8 @@ public partial class ShotTrainerPage
         if (PracticeTabButton.IsChecked == true) (TabTitle.Text, TabNote.Text) = practiceTitle;
         WeekText.Text = week.Count == 0 ? "Nothing practised here in the last 7 days."
             : $"{week.Values.Sum()} min in the last 7 days: " + string.Join(", ", week.OrderByDescending(w => w.Value).Select(w => $"{w.Key.ToLowerInvariant()} {w.Value}")) + ".";
+        // Among 26,000 players of an online game, those who spread their early games out ended up better than those who bunched them.
+        if (Minutes >= 45) WeekText.Text += $" Two sessions of about {(Minutes == 45 ? "20" : "30")} minutes, hours or a day apart, tend to stick better than one long one.";
         ShowPlan();
 
         if (!installed && drilling == null) Say("BakkesMod isn't installed. Get it from bakkesmod.com to use this tab.", "Warn");
@@ -355,6 +357,29 @@ public partial class ShotTrainerPage
         BestPanel.Visibility = tips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BestText.Text = string.Join("\n\n", tips);
         MatchList.ItemsSource = matches.TakeLast(10).Reverse().ToList();
+        if (!sample) _ = ShowReplays();
+    }
+
+    async Task ShowReplays()
+    {
+        var found = await Task.Run(() => Replays.Latest(5));
+        if (!sample) ShowReplays(found, Coach.PlayerId(Bakkes.ReadShared(Coach.GameLog)));
+    }
+
+    void ShowReplays(List<ReplayInfo> found, string? me)
+    {
+        ReplayList.ItemsSource = found.Select(r => new ReplayRow(r, me)).ToList();
+        ReplayNote.Text = found.Count == 0 ? "Save a replay from the menu at the end of a match and it shows up here, with how long everyone spent behind the ball and a button for each goal."
+            : "Press a goal to watch it in the game, from the main menu. In 1,080 ranked and pro 2v2 matches, the team that spent more time behind the ball won about 6 in 10.";
+    }
+
+    async void OnReplayGoal(object sender, RoutedEventArgs e)
+    {
+        if (sample) return;
+        var goal = (ReplayGoalRow)((Button)sender).DataContext;
+        ReplayState.Text = "Opening it in Rocket League…";
+        try { ReplayState.Text = await Coach.Jump(goal.File, goal.Goal.Frame) ?? $"Playing from just before {goal.When}."; }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { ReplayState.Text = "Rocket League closed."; }
     }
 
     Lesson habit = Lessons.Get(null), shown = Lessons.Get(null); // this week's, and the one on the page
@@ -387,6 +412,9 @@ public partial class ShotTrainerPage
         ShowCoach([.. Enumerable.Range(0, 14).Select(i => new Played(at.AddMinutes(i * 8), 2, i % 5 < 3, i % 5 < 3 ? 3 : 1, 2,
             new(i % 3, 2 + i % 3, i % 2, 2 + i % 3, i % 4 == 0 ? 1 : 0, i % 2, i % 2, 30, 13, 2, 9, 2, 260, 3, 2), new(4, 9, 5, 7, 3, 3, 3, 86, 38, 7, 26, 6, 850, 7, 3),
             11, 58, 3, 3, [new(false, "3:41", false, 9, Goal.Kickoff), new(false, i % 2 == 0 ? "0:38" : "1:52", i % 2 == 0, 40, i % 3 == 0 ? Goal.Gave : Goal.Forward)]))]);
+        ShowReplays([new(2, 3, 2, [new(1200, 261, false, 0, "Lowballing_"), new(4100, 169, false, 1, "Kestrel"), new(5200, 131, false, 0, "Mossy"), new(8000, 38, false, 1, "Kestrel"), new(9900, 21, true, 0, "Lowballing_")],
+                [new("Lowballing_", "Epic(\"abcdef12\")", 0, 300, 201), new("Mossy", "a", 0, 300, 213), new("Kestrel", "b", 1, 300, 186), new("Finch", "c", 1, 300, 192)]) { Saved = at.AddMinutes(104) },
+            new(0, 0, 0, [], []) { File = "Older.replay", Saved = at.AddDays(-400), Error = "Optimiser can't read this one. A Rocket League update may have changed how replays are saved." }], "abcdef12");
     }
 
     // For the CI snapshot, which has no game: the second step of a session.

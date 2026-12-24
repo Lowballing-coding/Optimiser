@@ -18,7 +18,7 @@ public sealed class Overlay : Window
 {
     public const string Setting = "FpsOverlay";
     public enum Tone { Plain, Good, Fair, Bad, Hot }
-    public record Bar(string Label, string Value, Tone Tone, string SubLabel = "", string SubValue = "", Tone SubTone = Tone.Plain);
+    public record Bar(string Label, string Value, Tone Tone, string SubLabel = "", string SubValue = "", Tone SubTone = Tone.Plain, double[]? Graph = null);
     // The highest GPU temperature since the game started, for its bar's second line.
     public record Peaks(double? GpuMaxTemp);
 
@@ -41,7 +41,7 @@ public sealed class Overlay : Window
         RowSetting = "OverlayRow", SideSetting = "OverlaySide", StyleSetting = "OverlayStyle", ColoursSetting = "OverlayColours", DetailsSetting = "OverlayDetails", HiddenSetting = "OverlayHidden";
     public static readonly string[] Styles = ["Bars", "Cards", "Minimal", "Strip"];
     public static readonly string[] Rows = ["Top", "Bottom"], Sides = ["Right", "Middle", "Left"], Palettes = ["Standard", "Colour-blind", "White"],
-        StatNames = ["FPS", "1% low", "CPU", "GPU", "GPU temp", "Ping", "Warnings"];
+        StatNames = ["FPS", "1% low", "CPU", "GPU", "GPU temp", "Ping", "Frame times", "Warnings"];
     public static readonly string[] LookSettings = [StyleSetting, SizeSetting, ShadeSetting, OpacitySetting, EdgeSetting, RowSetting, SideSetting, ColoursSetting, DetailsSetting, HiddenSetting];
     public const double DefaultSize = 80, DefaultEdge = 14; // 80%: Peter found the first size too big (2026-11-27)
 
@@ -82,7 +82,7 @@ public sealed class Overlay : Window
             if (r.GpuTemp is { } t) peaks.TempMax = Math.Max(peaks.TempMax, t);
             Network.ForOverlay = true;
             ReadCpuTemp();
-            shown.Fill(Layout(Bars(game.Session, game.Current, r, cpuTemp, new(peaks.TempMax == double.MinValue ? null : peaks.TempMax), Network.Now()),
+            shown.Fill(Layout(Bars(game.Session, game.Current, r, cpuTemp, new(peaks.TempMax == double.MinValue ? null : peaks.TempMax), Network.Now(), Fps.Recent(90)),
                 Settings.GetText(LayoutSetting), Settings.GetList(HiddenSetting)));
             if (!shown.IsVisible) shown.Show();
             shown.Place(GetForegroundWindow());
@@ -119,7 +119,7 @@ public sealed class Overlay : Window
     // What the bars say: FPS and average, the 1% and 0.1% lows, CPU usage and temperature, the GPU's usage and clock,
     // its temperature and highest, and an orange bar for each thing heat or power is holding back. Whatever heat is
     // slowing down turns orange.
-    public static List<Bar> Bars(FpsSession s, double? current, Reading r, double? cpuTemp, Peaks peaks, NetStats? net = null)
+    public static List<Bar> Bars(FpsSession s, double? current, Reading r, double? cpuTemp, Peaks peaks, NetStats? net = null, double[]? frames = null)
     {
         var bars = new List<Bar>
         {
@@ -148,6 +148,8 @@ public sealed class Overlay : Window
             bars.Add(new("Ping", $"{ping:0} ms", ping < 50 ? Tone.Good : ping < 100 ? Tone.Fair : Tone.Bad,
                 "Jitter", $"{net.Jitter ?? 0:0} ms, {net.Loss:0}% lost", net.Loss > 0 || net.Jitter > 20 ? Tone.Bad : Tone.Plain));
         else if (net is { Loss: 100 }) bars.Add(new("Ping", "No reply", Tone.Bad));
+        if (frames is { Length: > 10 })
+            bars.Add(new("Frame times", $"{frames.Max():0} ms", frames.Max() switch { >= Stutter.Large => Tone.Bad, >= Stutter.Small => Tone.Fair, _ => Tone.Plain }, Graph: frames));
         if (gpuHeld != null) held.Insert(0, gpuHeld);
         bars.AddRange(held.Select(h => new Bar("", h, Tone.Hot)));
         return bars;
@@ -199,6 +201,21 @@ public sealed class Overlay : Window
                 grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
                 Add(grid, bar.SubLabel, Label, 1, 0, 11.5);
                 Add(grid, bar.SubValue, Paint(bar.SubTone, palette), 1, 1, 11.5);
+            }
+            if (bar.Graph is { } graph)
+            {
+                // The top is 50 ms, or the longest frame when that's more, so a smooth game is a low flat line and doesn't look jumpy.
+                var top = Math.Max(50, graph.Max());
+                var line = new System.Windows.Shapes.Polyline
+                {
+                    Points = [.. graph.Select((ms, i) => new Point(170.0 * i / (graph.Length - 1), 27 - 26 * ms / top))],
+                    Stroke = Paint(bar.Tone, palette), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, Width = 170, Height = 28, Margin = new(0, 3, 0, 2),
+                };
+                grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+                Grid.SetRow(line, 1);
+                Grid.SetColumnSpan(line, 2);
+                grid.Children.Add(line);
             }
             panel.Children.Add(style switch
             {
@@ -271,7 +288,7 @@ public sealed class Overlay : Window
     // Made-up numbers, as they show over a game that's running hot: the CI snapshot and the Stats page preview.
     public static List<Bar> SampleBars() => Bars(new FpsSession("Call of Duty", DateTime.Now, 600, 104.4, 131, 71.2, 52.0, true, [], 1), 112,
         new Reading(88, 97, 1350, 1800, 115, 125, 6.1, 8, 72, 18.3, 32, true, false, 100, Stats.SwThermalSlowdown, 92, 2300, 4),
-        91, new(89), new(24, 3, 0));
+        91, new(89), new(24, 3, 0), [.. Enumerable.Range(0, 90).Select(i => i == 61 ? 84.0 : 9 + i * 7 % 4)]);
 
     public static Overlay Sample()
     {

@@ -14,7 +14,7 @@ public enum LaptopMode { Silent, Balanced, Extreme, SuperBattery }
 public static class Msi
 {
     public const string KnownFirmware = "1544EMS1.1"; // Raider GE66 12UGS and Vector GP66 12UGS
-    public const byte Power = 0xD2, Fans = 0xD4, Saver = 0xEB, CpuTemp = 0x68, GpuTemp = 0x80;
+    public const byte Power = 0xD2, Fans = 0xD4, Saver = 0xEB, Charge = 0xD7, CpuTemp = 0x68, GpuTemp = 0x80;
     public const byte Auto = 0x0D, Quiet = 0x1D, OwnCurve = 0x8D;
     static readonly object gate = new(); // the firmware's method isn't safe to call twice at once
 
@@ -108,6 +108,18 @@ public static class Msi
                 ? "The laptop didn't take that mode, so it's on Balanced with automatic fans."
                 : "The laptop didn't take that mode or go back to Balanced. Restart it to put MSI's own settings back.");
         }
+    }
+
+    // The battery level charging stops at, which the controller looks after by itself; it starts again 10% lower. MSI Center
+    // offers 60, 80 and 100. Top bit set with the level under it, as Linux's msi-ec has it for this firmware (CONF_G2_2),
+    // which also takes a clear top bit to mean the laptop hasn't got this. 0 is a limit the controller doesn't say.
+    public static readonly int[] ChargeLevels = [60, 80, 100];
+    public static int? ChargeLimit() => Read(Charge) is { } c && (c & 0x80) != 0 ? c & 0x7F : null;
+
+    public static void SetChargeLimit(int level)
+    {
+        if (!ChargeLevels.Contains(level) || ChargeLimit() == null || !Write([(Charge, (byte)(0x80 | level))]))
+            throw new InvalidOperationException("The laptop didn't take that battery limit. Try again, or set it in MSI Center.");
     }
 
     // Writes settings in order, stopping at the first that doesn't take.

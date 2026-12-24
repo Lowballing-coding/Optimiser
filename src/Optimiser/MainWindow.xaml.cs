@@ -32,6 +32,7 @@ public record Row(Optimisation Item, bool On, bool CanSwitch, string? Note)
     public string Action => IsSwitch ? SwitchTip : ButtonText ?? "";
     public bool CanAct => IsSwitch ? CanSwitch : HasButton;
     public bool Picked { get; init; }
+    public bool CanTest => CanSwitch && SwitchTest.CanTest(Item);
     public string SwitchTip => !CanSwitch ? "Already set this way in Windows" : On ? "Turn off and put back the original" : "Turn on";
 }
 
@@ -44,10 +45,24 @@ public record GroupRow(string Name, int On, int Total, bool Picked)
 // One tweak's saved originals on the Backups page.
 public record BackupGroup(string Tweak, string Detail);
 
-public record GameRow(Game Game, bool Running, bool ProfileOn)
+public record GameRow(Game Game, bool Running, bool ProfileOn, int? Fps = null)
 {
+    public string Limit => $"{Fps}";
+    public string LimitName => $"FPS limit for {Game.Name}";
+    public bool CanLimit => Fps != null || App.Hardware?.HasNvidia != false;
     public string ProfileTip => ProfileOn ? "The gaming profile switches on while this game runs. Turn off to leave this game out."
                                           : "Turn on to switch on the gaming profile while this game runs.";
+}
+
+// An app on the Games page that can be slowed down or paused while a game runs.
+public record BackgroundRow(BackgroundApp App)
+{
+    public bool Leave => App.How == Quieten.Leave;
+    public bool Slow => App.How == Quieten.Slow;
+    public bool Pause => App.How == Quieten.Pause;
+    public string LeaveName => $"Leave {App.Name} alone while a game runs";
+    public string SlowName => $"Slow {App.Name} down while a game runs";
+    public string PauseName => $"Pause {App.Name} while a game runs";
 }
 
 // One line in Recent sessions on the Stats page. Before is the same game's session before it, to compare with.
@@ -92,7 +107,7 @@ public record BenchRow(BenchRun Run, BenchRun? Before)
 
 public record HealthRow(HealthItem Item)
 {
-    public string Score => $"{Item.Points}/{Item.Max}";
+    public string Score => Item.Max == 0 ? "" : $"{Item.Points}/{Item.Max}";
 }
 
 // One place Disk cleanup found files in; Picked says whether Delete includes it.
@@ -214,6 +229,13 @@ public partial class MainWindow : Window
         var (_, date, version) = await Task.Run(Hardware.NvidiaDriver); // installed since the last check?
         if (version != null) App.Hardware = App.Hardware with { NvidiaDriverDate = date, NvidiaDriverVersion = version };
         if (App.Hardware is not { NvidiaGpu: { } gpu, NvidiaDriverVersion: { } installed }) { checkingDriver = false; return; }
+        if (Optimiser.Settings.GetText("DriverSeen") is var seen && seen != installed)
+        {
+            Optimiser.Settings.SetText("DriverSeen", installed);
+            if (seen != null)
+                App.Notify($"Nvidia driver {installed} is in. Games rebuild their shaders after a new driver, so the first match can stutter. "
+                    + "The NVIDIA App can do it ahead of time: Graphics > Global Settings > Shader Cache.");
+        }
         string? latest = null;
         for (var tries = 0; tries < 3 && latest == null; tries++)
         {
@@ -286,9 +308,9 @@ public partial class MainWindow : Window
     {
         if (sample) return;
         var left = rows.Count(r => r.Item.CountsToScore && !r.On);
-        // Extreme Performance while gaming leaves Super Battery by itself when a game starts.
+        // Extreme Performance while gaming leaves Super Battery by itself when a game starts, and so does plugging in if unplugging put it there.
         var (boostOff, battery) = await Task.Run(() => (QuietProfile.BoostOff(),
-            Msi.Known && !Optimiser.Settings.Get(Fans.GamingSetting, false) && Msi.Current() is { Mode: LaptopMode.SuperBattery }));
+            Msi.Known && !Optimiser.Settings.Get(Fans.GamingSetting, false) && Optimiser.Settings.GetText(Fans.BeforeBatterySetting) == null && Msi.Current() is { Mode: LaptopMode.SuperBattery }));
         if (!sample) ShowSummary(boostOff, battery, left);
     }
 
@@ -416,7 +438,8 @@ public partial class MainWindow : Window
         var alreadyInWindows = o.UsesBackup && on && !App.Backup.Owns(o.Name);
         bool changedThisSession;
         lock (App.RestartNeeded) changedThisSession = App.RestartNeeded.Contains(o.Name);
-        var note = alreadyInWindows ? "Already set in Windows"
+        var note = SwitchTest.Current()?.Switch == o.Name ? "Being tested in your games"
+                 : alreadyInWindows ? "Already set in Windows"
                  : o.NeedsRestart && changedThisSession ? "Restart to finish"
                  : o.NeedsRestart ? "Needs a restart"
                  : null;
@@ -459,6 +482,35 @@ public partial class MainWindow : Window
         var row = (Row)Details.DataContext;
         if (row.IsSwitch) await Switch(row.Item, !row.On);
         else OnRowButton(sender, e);
+    }
+
+    async void OnTestSwitch(object sender, RoutedEventArgs e)
+    {
+        var row = (Row)Details.DataContext;
+        if (SwitchTest.Current() is { } trial)
+        {
+            StatusText.Text = $"\"{trial.Switch}\" is being tested already. Stop that on the Stats page first.";
+            return;
+        }
+        if (await Change("Starting the test…", () => SwitchTest.Start(row.Item), $"Testing \"{row.Name}\". Play as normal, and the Stats page shows how it's going.")) ShowTrial(SwitchTest.Current(), SwitchTest.Results());
+    }
+
+    async void OnStopTest(object sender, RoutedEventArgs e)
+    {
+        if (sample) return;
+        await Change("Stopping the test…", () => SwitchTest.Stop(Tweaks.All(App.Backup)), "Test stopped, and the switch is back how it was.");
+        ShowTrial(SwitchTest.Current(), SwitchTest.Results());
+    }
+
+    void ShowTrial(SwitchTrial? trial, List<TrialResult> results)
+    {
+        TrialTitle.Text = trial == null ? "Test a switch in your games" : $"Testing: {trial.Switch}";
+        TrialStop.Visibility = trial == null ? Visibility.Collapsed : Visibility.Visible;
+        var main = trial == null ? [] : SwitchTest.Main(trial.Runs);
+        TrialNote.Text = trial == null ? "Pick a switch on the Optimisations page and press \"Test it in my games\". It's flipped between your normal sessions, then you're told whether it made them faster, slower, or whether there's no telling."
+            : $"{main.Count} of {SwitchTest.Sessions} sessions{(main.Count > 0 ? $" in {main[0].Game}" : "")}. Play as normal: each one of 5 minutes or more counts, plugged in, in the game you play most. "
+              + "An FPS limit hides any difference, so take that off until it's done.";
+        TrialList.ItemsSource = results;
     }
 
     // Runs a change off the UI thread (restore points and services can take a while), then redraws.
@@ -599,6 +651,7 @@ public partial class MainWindow : Window
                 p.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
         }
         if (page == "Home" && IsLoaded && App.Hardware != null) ShowSummary(); // the mode may have changed on the Laptop page
+        if (page == "Games" && !sample) _ = ShowGameExtras();
         ShowStats();
     }
 
@@ -740,6 +793,8 @@ public partial class MainWindow : Window
     {
         TrendList.ItemsSource = TrendRow.From(Fps.Trend());
         Trends.Visibility = ((List<TrendRow>)TrendList.ItemsSource).Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowStutters(Stutters.All());
+        ShowTrial(SwitchTest.Current(), SwitchTest.Results());
         var history = Fps.History();
         var rows = history.Select((s, i) => new SessionRow(s, history.Skip(i + 1).FirstOrDefault(b => b.Game == s.Game))).ToList();
         SessionList.ItemsSource = rows;
@@ -747,6 +802,22 @@ public partial class MainWindow : Window
         Sessions.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         picked = null;
         if (Stats.Visibility == Visibility.Visible) ShowFps(Fps.Now());
+    }
+
+    void ShowStutters(List<Stutter> all)
+    {
+        StutterList.ItemsSource = StutterRow.From(all);
+        StutterClear.Visibility = all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StutterNote.Text = all.Count > 0
+            ? $"Freezes since {all[^1].At:d MMM} and what the laptop was doing at the time, so the cause is a best guess. Big ones ({Stutter.Large} ms and up) are the ones that cost points; you can mostly ignore the small ones."
+            : "None yet. While you play, it notes each freeze and what the laptop was doing: heat, a busy background app, shaders being built or the CPU being full.";
+    }
+
+    void OnClearStutters(object sender, RoutedEventArgs e)
+    {
+        if (sample) return;
+        Stutters.Clear();
+        ShowStutters([]);
     }
 
     // The first figure along the bottom of Home.
@@ -998,7 +1069,8 @@ public partial class MainWindow : Window
         var running = App.Watcher?.Running ?? [];
         var mode = App.CurrentMode;
         foreach (var b in modeButtons) b.IsChecked = (ProfileMode)b.Tag == mode;
-        GameList.ItemsSource = App.GameList.Select(g => new GameRow(g, running.Contains(g.Name), Optimiser.Games.ProfileOn(g))).ToList();
+        var limits = FpsLimit.All();
+        GameList.ItemsSource = App.GameList.Select(g => new GameRow(g, running.Contains(g.Name), Optimiser.Games.ProfileOn(g), limits.FirstOrDefault(l => l.Folder.Equals(g.Folder, StringComparison.OrdinalIgnoreCase))?.Fps)).ToList();
         GameCount.Text = App.GameList.Count == 1 ? "1 game" : $"{App.GameList.Count} games";
         GameCount.Visibility = NoGames.Visibility = Visibility.Collapsed;
         if (App.GamesScanned) (App.GameList.Count > 0 ? GameCount : NoGames).Visibility = Visibility.Visible;
@@ -1015,6 +1087,41 @@ public partial class MainWindow : Window
                                    + "with Windows\" on the Optimisations page so it keeps working after you close the window.");
         GameStatus.Text = DashGameStatus.Text = status;
         GameHint.Text = DashGameHint.Text = hint;
+    }
+
+    // The settings check and the background apps, looked up each time the page opens.
+    async Task ShowGameExtras()
+    {
+        try
+        {
+            var (tips, apps) = await Task.Run(() => (GameCheck.Find(), BackgroundApps.Find(App.Watcher?.Games ?? [])));
+            if (!sample) ShowGameExtras(tips, apps);
+        }
+        catch (Exception ex) { TipNote.Text = $"Couldn't check: {ex.Message}"; }
+    }
+
+    void ShowGameExtras(List<GameTip> tips, List<BackgroundApp> apps)
+    {
+        TipList.ItemsSource = tips;
+        TipNote.Text = (tips.Count == 0 ? "Nothing needs changing. " : "") + "Looks for the big causes of input lag, in Call of Duty's and Rocket League's settings, the Nvidia driver and your controller. "
+            + "It only reads them, so any change is yours to make.";
+        BackgroundList.ItemsSource = apps.Select(a => new BackgroundRow(a)).ToList();
+        NoBackground.Visibility = apps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    async void OnBackground(object sender, RoutedEventArgs e)
+    {
+        var button = (RadioButton)sender;
+        var app = ((BackgroundRow)button.DataContext).App;
+        var how = Enum.Parse<Quieten>((string)button.Tag);
+        if (sample) return;
+        await Change("Saving…", () => BackgroundApps.Pick(app.Exe, how, App.Watcher?.Playing.Count > 0), how switch
+        {
+            Quieten.Slow => $"{app.Name} slows down while a game runs.",
+            Quieten.Pause => $"{app.Name} pauses while a game runs.",
+            _ => $"{app.Name} is left alone while a game runs.",
+        });
+        await ShowGameExtras();
     }
 
     // One Automatic / On / Off picker; Games and Settings each get one, kept in step by ShowGames.
@@ -1058,6 +1165,30 @@ public partial class MainWindow : Window
         await App.ScanGames(); // hands the watcher the new list
     }
 
+    void OnLimitKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        Keyboard.ClearFocus(); // which saves it
+    }
+
+    // When you press Enter or leave the box.
+    async void OnLimit(object sender, RoutedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        if (box.DataContext is not GameRow row || box.Text.Trim() == row.Limit) return;
+        var game = row.Game;
+        if (!FpsLimit.Read(box.Text, out var fps))
+        {
+            StatusText.Text = $"Type a number from {FpsLimit.Lowest} to {FpsLimit.Highest}, or leave it empty for no limit.";
+            box.Text = row.Limit;
+            return;
+        }
+        if (fps is { } n) await Change($"Limiting {game.Name}…", () => FpsLimit.Set(game, n), $"{game.Name} is held to {n} FPS from the next time you start it.");
+        else if (FpsLimit.For(game.Folder) is { } limit)
+            await Change($"Taking {game.Name}'s limit off…", () => FpsLimit.Undo(limit), $"{game.Name} has no limit from Optimiser from the next time you start it.");
+    }
+
     async void OnScanGames(object sender, RoutedEventArgs e)
     {
         StatusText.Text = "Looking for games…";
@@ -1081,6 +1212,7 @@ public partial class MainWindow : Window
     async void OnRemoveGame(object sender, RoutedEventArgs e)
     {
         var game = ((GameRow)((FrameworkElement)sender).DataContext).Game;
+        if (FpsLimit.For(game.Folder) is { } limit && !await Change($"Taking {game.Name}'s limit off…", () => FpsLimit.Undo(limit), "")) return;
         Optimiser.Games.Remove(game); // "Games" alone is the page
         await App.ScanGames();
         StatusText.Text = game.Source == Optimiser.Games.AddedByYou ? $"Removed {game.Name}."
@@ -1090,23 +1222,32 @@ public partial class MainWindow : Window
     void ShowChanges()
     {
         var changes = App.Backup.Snapshot();
+        var limits = FpsLimit.All();
         ChangeList.ItemsSource = changes
             .GroupBy(c => c.Tweak)
             .Select(g => new BackupGroup(g.Key, g.Count() == 1
                 ? $@"{g.First().Key}\{g.First().Name}, changed {g.First().At:d MMM HH:mm}"
                 : $"{g.Count()} settings, changed {g.First().At:d MMM HH:mm}"))
             .Reverse()
+            .Concat(limits.Select(l => new BackupGroup(LimitPrefix + l.Game, $"{l.Fps} FPS in the Nvidia driver, changed {l.At:d MMM HH:mm}")))
             .ToList();
-        NoChanges.Visibility = changes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        UndoAllButton.IsEnabled = UndoEverything.IsEnabled = changes.Count > 0;
-        var tweaks = changes.Select(c => c.Tweak).Distinct().Count();
+        var tweaks = changes.Select(c => c.Tweak).Distinct().Count() + limits.Count;
+        NoChanges.Visibility = tweaks == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UndoAllButton.IsEnabled = UndoEverything.IsEnabled = tweaks > 0;
         BackupsTitle.Text = tweaks switch { 0 => "Nothing changed yet", 1 => "1 change you can undo", _ => $"{tweaks} changes you can undo" };
     }
 
     // Undo goes through each tweak's own "off", so side effects like restarting a service happen too.
     // A tweak no longer in the catalogue (say, from an older version) is put back straight from the backup.
+    const string LimitPrefix = "FPS limit for ";
+
     static void Undo(string tweak)
     {
+        if (tweak.StartsWith(LimitPrefix) && FpsLimit.All().FirstOrDefault(l => LimitPrefix + l.Game == tweak) is { } limit)
+        {
+            FpsLimit.Undo(limit);
+            return;
+        }
         var o = Tweaks.All(App.Backup).FirstOrDefault(o => o.Name == tweak && o.TurnOff != null);
         if (o != null) Flip(o, false);
         else App.Backup.Undo(tweak);
@@ -1120,10 +1261,12 @@ public partial class MainWindow : Window
 
     async void OnUndoAll(object sender, RoutedEventArgs e)
     {
-        var tweaks = App.Backup.Snapshot().Select(c => c.Tweak).Distinct().Reverse().ToList();
+        var tweaks = App.Backup.Snapshot().Select(c => c.Tweak).Distinct().Reverse().Concat(FpsLimit.All().Select(l => LimitPrefix + l.Game)).ToList();
         var failed = new List<string>();
         await Change("Undoing everything…", () =>
         {
+            try { SwitchTest.Stop(Tweaks.All(App.Backup)); } // or it would flip its switch again after the next game
+            catch (Exception ex) { failed.Add($"The switch being tested ({ex.Message})"); }
             foreach (var t in tweaks)
             {
                 try { Undo(t); }
@@ -1331,6 +1474,7 @@ public partial class MainWindow : Window
             png.Save(file);
         }
         if (Taskbar.GetId(new WindowInteropHelper(this).Handle) != Taskbar.AppId) Environment.Exit(3); // CI fails the run
+        if (!Replays.Works()) Environment.Exit(4); // the same if replay.dll didn't get into the exe
         sample = true;
         LaptopDrawing.ShowSample();
         ShowSummary(true, true, 3);
@@ -1369,14 +1513,18 @@ public partial class MainWindow : Window
         GamesNav.IsChecked = true;
         GameList.ItemsSource = new[]
         {
-            new GameRow(new Game("Cyberpunk 2077", @"D:\SteamLibrary\steamapps\common\Cyberpunk 2077", "Steam"), true, true),
+            new GameRow(new Game("Cyberpunk 2077", @"D:\SteamLibrary\steamapps\common\Cyberpunk 2077", "Steam"), true, true, 141),
             new GameRow(new Game("Fortnite", @"C:\Program Files\Epic Games\Fortnite", "Epic Games"), false, false),
         };
         GameCount.Text = "2 games";
         GameCount.Visibility = Visibility.Visible;
         NoGames.Visibility = Visibility.Collapsed;
         (GameStatus.Text, GameHint.Text) = ("Gaming profile on", "Cyberpunk 2077 is running.");
+        ShowGameExtras([.. GameCheck.CallOfDuty("FSRFrameInterpolation:0.0 = \"true\"\nBrightness:0.0 = \"0.500000\"")],
+            [new("chrome.exe", "Google Chrome", Quieten.Slow), new("OneDrive.exe", "Microsoft OneDrive", Quieten.Pause), new("Discord.exe", "Discord", Quieten.Leave)]);
         await Save("Games with a list");
+        GamesScroll.ScrollToEnd();
+        await Save("Games further down");
         statsTimer.Stop(); // keeps the made-up session below on screen
         StatsNav.IsChecked = true;
         var before = played with { Start = new(2026, 10, 11, 20, 2, 0), Seconds = 2700, Average = 112.3, Low1 = 71.0, Profile = false };
@@ -1387,11 +1535,18 @@ public partial class MainWindow : Window
             .. new[] { 118.0, 126, 124, 131, 127 }.Select((a, i) => new TrendPoint("Cyberpunk 2077", played.Start.AddDays(-i), a, 80, "3 Nov 2026", "26100.7171")),
             .. new[] { 96.0, 142, 139, 145, 140, 143 }.Select((a, i) => new TrendPoint("Call of Duty", played.Start.AddDays(-i), a, 70, i == 0 ? "19 Nov 2026" : "3 Nov 2026", "26100.7171"))]);
         Trends.Visibility = Visibility.Visible;
+        ShowStutters([.. new[] { 412, 260, 96, 88 }.Select(ms => new Stutter(played.Start, "Call of Duty", ms, "New shaders were being built")),
+            new(played.Start, "Rocket League", 240, "chrome was busy in the background"), new(played.Start, "Cyberpunk 2077", 110, "Heat was slowing the graphics card")]);
+        ShowTrial(new("Best performance power mode", true, played.Start, [.. Enumerable.Repeat(new TestRun("Call of Duty", 140, true), 5)]),
+            [new("High priority for games", "Cyberpunk 2077", "Can't tell", "If it makes a difference, it's less than about 3%, which is within the usual ups and downs. 6 sessions on, 6 off.", played.Start),
+             new("Extreme Performance while gaming", "Call of Duty", "Faster", "11.2% more FPS with it on, give or take (7.9 to 14.6%). 6 sessions on, 6 off.", played.Start)]);
         BenchRun bench = new(played.Start, 1904, 2210, 1641, 79, "Finished", ["Game Mode", "Hardware-accelerated GPU scheduling"]);
         BenchList.ItemsSource = new[] { new BenchRow(bench, bench with { Score = 1851, Gpu = 2150, Cpu = 1594, On = ["Game Mode"] }) };
         UpdateLayout(); // the chart needs its width before it can draw the hover
         FpsChart.Hover(0.62);
         await Save("Stats with a game");
+        StatsScroll.ScrollToVerticalOffset(StutterPart.TranslatePoint(new(0, -260), (UIElement)StatsScroll.Content).Y);
+        await Save("Stats switch test and stutters");
         StatsScroll.ScrollToEnd();
         await Save("Stats further down");
         StatsScroll.ScrollToHome();
@@ -1409,6 +1564,8 @@ public partial class MainWindow : Window
         OptimisationsNav.IsChecked = true;
         var some = SetCandidates.ToList();
         SetList.ItemsSource = new[] { new SetRow("Gaming", some), new SetRow("Everyday", [.. some.Take(2)]) };
+        pickedRow = "High priority for games"; // one that can be tested
+        ShowOptimisations();
         await Save("Optimisations with sets");
         Heat.ShowSample();
         HeatNav.IsChecked = true;
@@ -1417,6 +1574,7 @@ public partial class MainWindow : Window
         LaptopNav.IsChecked = true;
         await Save("Laptop in a mode");
         Laptop.Scroller.ScrollToEnd();
+        Laptop.SideScroller.ScrollToEnd();
         await Save("Laptop further down");
         RGB.ShowSample();
         RgbNav.IsChecked = true;
@@ -1433,6 +1591,8 @@ public partial class MainWindow : Window
         await Save("Shot Trainer practice further down");
         ShotTrainer.ShowCoachSample();
         await Save("Shot Trainer coach");
+        ShotTrainer.OtherTabs.ScrollToVerticalOffset(ShotTrainer.ReplayList.TranslatePoint(new(0, -60), (UIElement)ShotTrainer.OtherTabs.Content).Y);
+        await Save("Shot Trainer coach replays");
         ShotTrainer.OtherTabs.ScrollToEnd();
         await Save("Shot Trainer coach further down");
         ShotTrainer.ShowLibrarySample();
