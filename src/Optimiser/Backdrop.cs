@@ -18,6 +18,7 @@ public sealed class Backdrop : FrameworkElement
     {
         IsHitTestVisible = false;
         ClipToBounds = true;
+        Loaded += (_, _) => CacheMode = new BitmapCache(VisualTreeHelper.GetDpi(this).DpiScaleX); // things moving in front of it don't have it all drawn again
         (lamp.RadiusX, lamp.RadiusY, lamp.Opacity) = (230, 230, 0);
         Motion.Board = this;
     }

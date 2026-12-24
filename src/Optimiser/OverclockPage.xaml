@@ -33,16 +33,16 @@
                        HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="Collapsed" />
 
             <StackPanel x:Name="Controls">
-              <StackPanel x:Name="Buttons" Orientation="Horizontal" Margin="0,18,0,0">
-                <Button x:Name="TuneButton" Style="{StaticResource MainButton}" Content="Find a safe overclock" Click="OnTune"
+              <WrapPanel x:Name="Buttons" Margin="0,18,0,-10">
+                <Button x:Name="TuneButton" Style="{StaticResource MainButton}" Content="Find a safe overclock" Margin="0,0,10,10" Click="OnTune"
                         ToolTip="Takes up to about 15 minutes. Keep the laptop plugged in and leave games closed." />
-                <Button x:Name="CoolButton" Style="{StaticResource SecondaryButton}" Content="Find a cooler setting" Margin="10,0,0,0" Click="OnTune"
+                <Button x:Name="CoolButton" Style="{StaticResource SecondaryButton}" Content="Find a cooler setting" Margin="0,0,10,10" Click="OnTune"
                         ToolTip="Takes up to about 10 minutes, and it's as loud as a game. Keep the laptop plugged in and leave games closed." />
-                <Button x:Name="StopButton" Style="{StaticResource SecondaryButton}" Content="Stop" Margin="10,0,0,0" Click="OnStop"
+                <Button x:Name="StopButton" Style="{StaticResource SecondaryButton}" Content="Stop" Margin="0,0,10,10" Click="OnStop"
                         Visibility="Collapsed" />
-                <Button x:Name="StockButton" Style="{StaticResource SecondaryButton}" Content="Back to stock" Margin="10,0,0,0"
+                <Button x:Name="StockButton" Style="{StaticResource SecondaryButton}" Content="Back to stock" Margin="0,0,10,10"
                         Click="OnStock" ToolTip="Put the GPU back on Nvidia's own clocks and forget the setting" />
-              </StackPanel>
+              </WrapPanel>
               <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left" Margin="0,14,0,0"
                          Text="A safe overclock goes for more speed. A cooler setting keeps the speed the GPU holds under full load and finds how little power it can do that on, so there's less heat to slow a long game down. Light games that would have boosted higher lose a little. You can have one or the other." />
 

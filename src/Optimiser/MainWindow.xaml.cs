@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -1655,21 +1656,25 @@ public partial class MainWindow : Window
             }
         }
         var home = (RadioButton)Nav.Children[0];
-        async Task<double> Cost(bool moving) // share of one CPU core with Home open
+        var me = Process.GetCurrentProcess();
+        ProcessThread Drawing() { me.Refresh(); return me.Threads.Cast<ProcessThread>().First(t => t.Id == GetCurrentThreadId()); }
+        async Task<string> Cost(bool moving) // shares of one CPU core: this thread, and everything (which in CI includes doing the graphics card's work)
         {
             Motion.Force(moving);
             await Task.Delay(1000);
-            using var me = Process.GetCurrentProcess();
-            var (used, clock) = (me.TotalProcessorTime, Stopwatch.StartNew());
+            var (mine, used, clock) = (Drawing().TotalProcessorTime, me.TotalProcessorTime, Stopwatch.StartNew());
             await Task.Delay(5000);
-            me.Refresh();
-            return (me.TotalProcessorTime - used) / clock.Elapsed;
+            return $"{(Drawing().TotalProcessorTime - mine) / clock.Elapsed:P1} of {(me.TotalProcessorTime - used) / clock.Elapsed:P1}";
+        }
+        Directory.CreateDirectory(folder);
+        foreach (var page in new[] { home, HeatNav, LaptopNav, TrainerNav })
+        {
+            page.IsChecked = true;
+            if (page == home) Home.ScrollToHome();
+            if (page == TrainerNav) ShotTrainer.ShowPracticeSample();
+            File.AppendAllText(System.IO.Path.Combine(folder, "cpu.txt"), $"{page.Tag}: {await Cost(false)} still, {await Cost(true)} moving\n");
         }
         home.IsChecked = true;
-        Home.ScrollToHome();
-        var (still, moving) = (await Cost(false), await Cost(true));
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(System.IO.Path.Combine(folder, "cpu.txt"), $"Home, share of one core: {still:P1} still, {moving:P1} moving. Graphics tier {RenderCapability.Tier >> 16}, {Environment.ProcessorCount} threads.");
 
         Motion.Force(true, Speed);
         await Scene("1 Home taken apart", 2.2, () => LaptopDrawing.TakeApart(true));
@@ -1679,6 +1684,8 @@ public partial class MainWindow : Window
         await Scene("5 Laptop fan curve", 1.2, () => { LaptopNav.IsChecked = true; Laptop.Scroller.ScrollToHome(); Laptop.ShowCurve(Fans.Preset("Max")); });
         await Scene("6 Practice drill", 5.5, () => { TrainerNav.IsChecked = true; ShotTrainer.ShowPracticeSample(); ShotTrainer.PracticeScroller.ScrollToHome(); });
     }
+
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
     void OnMinimise(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void OnMaximise(object sender, RoutedEventArgs e) =>

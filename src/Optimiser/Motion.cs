@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -185,13 +186,18 @@ public static class Motion
 }
 
 // One thing that keeps moving while Motion.Live and it's on screen: `by` every Seconds, carrying on from where it stopped.
+// They all step together on one clock, so however many are going the window is drawn 30 times a second, not 30 for each.
 public sealed class Loop
 {
+    static readonly HashSet<Loop> going = [];
+    static readonly Clock clock = Beat();
+
     readonly FrameworkElement on;
     readonly DependencyObject what;
     readonly DependencyProperty property;
     readonly double by;
     double seconds, running;
+    long last;
 
     public Loop(FrameworkElement on, DependencyObject what, DependencyProperty property, double by, double seconds = 0)
     {
@@ -206,15 +212,25 @@ public sealed class Loop
 
     void Run()
     {
-        var want = Motion.Live && on.IsVisible ? seconds : 0;
-        if (want == running || want > 0 && running > 0 && Math.Abs(want - running) < running * 0.05) return; // too small a change to restart for
-        running = want;
-        var now = (double)what.GetValue(property) % by;
-        ((IAnimatable)what).BeginAnimation(property, null);
-        what.SetValue(property, now);
-        if (want == 0) return;
-        var turn = new DoubleAnimation(now, now + by, TimeSpan.FromSeconds(want)) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = Motion.Speed };
-        Timeline.SetDesiredFrameRate(turn, 30);
-        ((IAnimatable)what).BeginAnimation(property, turn);
+        running = Motion.Live && on.IsVisible ? seconds : 0;
+        if (running == 0) going.Remove(this);
+        else if (going.Add(this)) last = Stopwatch.GetTimestamp();
+        if (going.Count > 0) clock.Controller!.Resume(); else clock.Controller!.Pause();
+    }
+
+    void Step()
+    {
+        var gone = Stopwatch.GetElapsedTime(last).TotalSeconds * Motion.Speed;
+        last = Stopwatch.GetTimestamp();
+        what.SetValue(property, ((double)what.GetValue(property) + by * gone / running) % by);
+    }
+
+    static Clock Beat()
+    {
+        var beat = new ParallelTimeline(null, TimeSpan.FromSeconds(1), RepeatBehavior.Forever);
+        Timeline.SetDesiredFrameRate(beat, 30);
+        var made = beat.CreateClock();
+        made.CurrentTimeInvalidated += (_, _) => { foreach (var loop in going) loop.Step(); };
+        return made;
     }
 }

@@ -76,7 +76,7 @@ public partial class HeatPage : UserControl
     {
         if (!gauges.TryGetValue(name, out var gauge))
         {
-            gauges[name] = gauge = new(name, format, 148, at => unit == "" ? Gauge.Heat(at * 100) : (System.Windows.Media.Brush)FindResource("Text"), unit) { Margin = new(0, 0, 26, 8) };
+            gauges[name] = gauge = new(name, format, 140, at => unit == "" ? Gauge.Heat(at * 100) : (System.Windows.Media.Brush)FindResource("Text"), unit) { Margin = new(0, 0, 24, 8) };
             Readings.Children.Add(gauge);
         }
         if (value > 0) gauge.Show(value, share); else gauge.Say(unit == "" ? "–" : "Off");

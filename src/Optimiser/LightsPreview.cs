@@ -79,9 +79,12 @@ public class LightsPreview : FrameworkElement
     {
         var across = new LinearGradientBrush(new GradientStopCollection(Enumerable.Range(0, 9).Select(i => new GradientStop(colour(i / 8.0), i / 8.0))), 0);
         across.Freeze();
-        d.PushOpacity(0.055);
-        for (var spill = 54; spill > 0; spill -= 9) d.DrawRoundedRectangle(across, null, Rect.Inflate(at, spill, spill), 18 + spill, 18 + spill);
-        d.Pop();
+        for (var spill = 60; spill > 0; spill -= 6)
+        {
+            d.PushOpacity(0.075 * (1 - spill / 66.0));
+            d.DrawRoundedRectangle(across, null, Rect.Inflate(at, spill, spill), 18 + spill, 18 + spill);
+            d.Pop();
+        }
     }
 
     static void Keyboard(DrawingContext d, Rect at, double[][] rows, Func<double, Color> colour)

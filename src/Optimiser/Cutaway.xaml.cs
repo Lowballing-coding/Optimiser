@@ -38,6 +38,13 @@ public partial class Cutaway : UserControl
         (heat1, heat2) = (new(this, Heat1, Shape.StrokeDashOffsetProperty, -16), new(this, Heat2, Shape.StrokeDashOffsetProperty, -16));
         (data, packets) = (new(this, Data, Shape.StrokeDashOffsetProperty, -28), new(this, Packets, Shape.StrokeDashOffsetProperty, -90));
         _ = new Loop(this, barSlide, TranslateTransform.XProperty, 1, 5);
+        // What doesn't move is kept as pictures at the size it's shown, as the parts that do are in front of nearly all of it.
+        SizeChanged += (_, _) => Dispatcher.InvokeAsync(() =>
+        {
+            var scale = Drawing.TranslatePoint(new(700, 0), this).X - Drawing.TranslatePoint(new(), this).X;
+            if (scale <= 0) return;
+            foreach (var part in new UIElement[] { CaseStill, Battery, BoardStill }) part.CacheMode = new BitmapCache(scale / 700 * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        }, DispatcherPriority.Loaded);
         IsVisibleChanged += (_, _) =>
         {
             if (built || !IsVisible) return;
@@ -196,7 +203,7 @@ public partial class Cutaway : UserControl
         }
         catch (FormatException) { } // not a colour
         var fans = i.Fans is [var a, var b, ..] ? $"{a:N0} and {b:N0} RPM" : "Speeds not known";
-        foreach (var (label, note) in labels.Zip([$"{Degrees(i.Cpu)} and {Degrees(i.Gpu)}", fans, $"{Slot1.Text}, {Disk.Text}", i.Battery != null ? $"{i.Battery}%, {(i.OnBattery ? "unplugged" : "on mains")}" : "None", "Keyboard and light bar"]))
+        foreach (var (label, note) in labels.Zip([$"{Degrees(i.Cpu)} and {Degrees(i.Gpu)}", fans, $"{Slot1.Text} and the SSD", i.Battery != null ? $"{i.Battery}%, {(i.OnBattery ? "unplugged" : "on mains")}" : "None", "Keyboard and light bar"]))
             label.Note.Text = note;
         AutomationProperties.SetName(this, $"Inside the laptop. CPU {Degrees(i.Cpu)}, {CpuNote.Text}. GPU {Degrees(i.Gpu)}. Fans: {fans}. "
             + $"{Slot1.Text}. {Slot2.Text}. {Disk.Text}. {Ping.Text}." + (i.Battery != null ? $" {Charge.Text}. {Mains.Text}." : ""));

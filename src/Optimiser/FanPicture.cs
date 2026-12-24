@@ -15,6 +15,7 @@ public sealed class FanPicture : FrameworkElement
         RenderTransformOrigin = new(0.5, 0.5);
         var turn = new RotateTransform();
         RenderTransform = turn;
+        CacheMode = new BitmapCache(1.5); // so turning it moves a picture, rather than drawing 31 blades again
         spin = new(this, turn, RotateTransform.AngleProperty, 360);
     }
 
