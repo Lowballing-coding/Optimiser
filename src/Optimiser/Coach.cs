@@ -201,8 +201,10 @@ public static class Coach
         var detailed = matches.Where(m => m.Me.Turns > 0).ToList();
         if (detailed.Count > 0)
         {
+            // Up to 1.0.218 the speeds were saved about 28 times too low. No shots are really that slow, so those matches don't count here.
+            var speeds = detailed.Where(m => m.Me.Power + m.Others.Power >= 10 * (m.Me.Shots + m.Others.Shots)).ToList();
             all.AddRange([
-                Part("power", "Speed of your shots, km/h", detailed, t => t.Power, t => t.Shots, "0"),
+                .. speeds.Sum(m => m.Me.Shots) > 0 ? [Part("power", "Speed of your shots, km/h", speeds, t => t.Power, t => t.Shots, "0")] : (Compared[])[],
                 Count("passing", "Assists a match", detailed, t => t.Assists),
                 Part("possession", "Touches that go straight to them", detailed, t => t.Lost, t => t.Turns, less: true),
                 Part("clears", "Balls from your end lost in the middle", detailed, t => t.Middle, t => t.Back, less: true),
@@ -328,7 +330,7 @@ public sealed class MatchFollower(string me)
         public int Team;
         public bool Mine;
         public Tally Did = new();
-        public double AerialAt = double.MinValue, Speed; // of the last hit
+        public double AerialAt = double.MinValue, Speed; // of the last hit, in km/h, whatever the Stats API's page says (a car at top speed reads 82.8)
     }
 
     // Somebody's touches until someone else's, and where the last one was: up the pitch from their own goal's side. Air is a
@@ -399,7 +401,7 @@ public sealed class MatchFollower(string me)
             player.Did = player.Did with
             {
                 Goals = (int)Get(p, "Goals"), Shots = shots, Saves = (int)Get(p, "Saves"), Assists = (int)Get(p, "Assists"), Demos = (int)Get(p, "Demos"),
-                Power = player.Did.Power + (started ? (int)((shots - player.Did.Shots) * player.Speed * 0.036) : 0),
+                Power = player.Did.Power + (started ? (int)((shots - player.Did.Shots) * player.Speed) : 0),
             };
         }
         size = Math.Max(size, here.GroupBy(p => Get(p, "TeamNum")).Select(g => g.Count()).DefaultIfEmpty().Max());
