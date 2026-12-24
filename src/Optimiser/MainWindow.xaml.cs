@@ -1678,12 +1678,6 @@ public partial class MainWindow : Window
             File.AppendAllText(System.IO.Path.Combine(folder, "cpu.txt"), $"{page.Tag}: {await Cost(false)} still, {await Cost(true)} moving\n");
         }
         home.IsChecked = true;
-        foreach (var part in new UIElement[] { Working, Working, LaptopDrawing.LightGlow, LaptopDrawing.Case, LaptopDrawing.Battery, LaptopDrawing.FansLayer, LaptopDrawing.Pipes, LaptopDrawing.Dies, LaptopDrawing.Board, Board })
-        {
-            part.Visibility = Visibility.Hidden;
-            File.AppendAllText(System.IO.Path.Combine(folder, "cpu.txt"), $"without {((FrameworkElement)part).Name}: {await Cost(true)}\n");
-            part.Visibility = part == Working ? Visibility.Collapsed : Visibility.Visible;
-        }
 
         Motion.Force(true, Speed);
         await Scene("1 Home taken apart", 2.2, () => LaptopDrawing.TakeApart(true));

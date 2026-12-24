@@ -57,8 +57,8 @@ public sealed class Backdrop : FrameworkElement
         if (!Motion.On || !IsVisible) return;
         wave.Center = wave.GradientOrigin = from;
         foreach (var radius in new[] { RadialGradientBrush.RadiusXProperty, RadialGradientBrush.RadiusYProperty })
-            Motion.To(wave, radius, Reach, WaveMs, 1, rest: 0);
-        Motion.To(wave, Brush.OpacityProperty, 0, WaveMs, 0.9, rest: 1);
+            Motion.To(wave, radius, Reach, WaveMs, 1, fps: 60, rest: 0);
+        Motion.To(wave, Brush.OpacityProperty, 0, WaveMs, 0.9, fps: 60, rest: 1);
     }
 
     protected override void OnRender(DrawingContext dc)

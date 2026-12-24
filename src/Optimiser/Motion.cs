@@ -113,8 +113,8 @@ public static class Motion
         var mask = new RadialGradientBrush([new(Colors.Black, 0), new(Colors.Black, 0.8), new(Colors.Transparent, 1)])
             { MappingMode = BrushMappingMode.Absolute, Center = from, GradientOrigin = from };
         page.OpacityMask = mask;
-        To(mask, RadialGradientBrush.RadiusXProperty, Backdrop.Reach, Backdrop.WaveMs, 1, done: () => { if (page.OpacityMask == mask) page.OpacityMask = null; });
-        To(mask, RadialGradientBrush.RadiusYProperty, Backdrop.Reach, Backdrop.WaveMs, 1);
+        To(mask, RadialGradientBrush.RadiusXProperty, Backdrop.Reach, Backdrop.WaveMs, 1, fps: 60, done: () => { if (page.OpacityMask == mask) page.OpacityMask = null; });
+        To(mask, RadialGradientBrush.RadiusYProperty, Backdrop.Reach, Backdrop.WaveMs, 1, fps: 60);
     }
 
     static RadioButton? left; // the one just let go of, as WPF unpicks it right before picking the next
