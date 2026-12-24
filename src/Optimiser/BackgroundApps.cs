@@ -35,7 +35,7 @@ public static partial class BackgroundApps
         }
     }
 
-    // Never Windows itself, games, their launchers and anti-cheat, or anything the sound, graphics, keyboard, mouse or lights go
+    // Never Windows itself, security apps, games, their launchers and anti-cheat, or anything the sound, graphics, keyboard, mouse or lights go
     // through: pausing one of those would hurt the game.
     public static bool Allowed(string exe, IEnumerable<Game> games) =>
         !exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase)
@@ -43,7 +43,7 @@ public static partial class BackgroundApps
 
     [GeneratedRegex(@"\\Optimiser\.exe|nvidia|\\msi\\|msi center|\\amd\\|\\intel\\|realtek|nahimic|dolby|\\dts|voicemeeter|equalizer|steelseries|razer|\\logi|lghub|corsair|hyperx|autohotkey"
         + @"|anti-?cheat|battleye|\\steam|epic ?games|battle\.net|riot|electronic arts|ubisoft|gog galaxy|xbox|gaming(app|services)|bakkes|shift|rlbot"
-        + @"|\\WindowsApps\\MicrosoftWindows|EdgeWebView|Windows Defender", RegexOptions.IgnoreCase)]
+        + @"|\\WindowsApps\\MicrosoftWindows|EdgeWebView|Windows Defender|SecurityApp|McAfee|GameInput", RegexOptions.IgnoreCase)]
     private static partial Regex Needed();
 
     // Your running apps that could be slowed or paused, the ones that have used the CPU most first, after any already picked.

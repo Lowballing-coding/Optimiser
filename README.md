@@ -28,7 +28,7 @@ It asks for administrator rights because every tweak changes a system setting.
 - Every game set to the RTX GPU in Windows' graphics settings
 - MSI's Extreme Performance mode while you play, then the mode from before (off until you switch it on, as the fans get louder; only on the laptops the Laptop page knows)
 - A warning if you start a game on battery
-- Background apps you pick slowed down or paused until the game closes (none until you pick some, at the bottom of the **Games** page). Slow down is Windows' own efficiency mode; Pause freezes the app. Nothing is ever closed, and Windows, drivers, launchers and anti-cheat aren't offered.
+- Background apps you pick slowed down or paused until the game closes (none until you pick some, at the bottom of the **Games** page). Slow down is Windows' own efficiency mode; Pause freezes the app. Nothing is ever closed, and Windows, security apps, drivers, launchers and anti-cheat aren't offered.
 
 **FPS limit for each game.** Type one next to a game on the Games page (Nvidia only). It goes in the Nvidia driver's own profile for that game, the same setting as the NVIDIA App's Max Frame Rate, and works from the next time the game starts. A lower limit means less heat; one a little under the screen's refresh rate keeps G-Sync working.
 
