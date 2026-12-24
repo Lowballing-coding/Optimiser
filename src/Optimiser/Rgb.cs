@@ -249,6 +249,7 @@ public class SteelSeries : Lighting
                                       Path.Combine(Data, @"SteelSeries\GG\coreProps.json")];
     string? url; // GameSense's address, once Optimiser is signed up
     int count;   // a fresh value each time, so GG never skips an event as a repeat
+    long heldAt = -5000; // when the still rainbow was last sent during a game
 
     public override string? Missing => Props.Any(File.Exists) || MsiLights.Present ? null : "It isn't running.";
 
@@ -276,6 +277,12 @@ public class SteelSeries : Lighting
     {
         Color At(double x) => Rgb.SweepAt(ms, x);
         if (Direct) { MsiLights.Stream(At); return; }
+        if (App.Watcher?.Playing.Count > 0)
+        {
+            // Moving the lights keeps GG busy with over half a processor core, so the rainbow stands still during a game.
+            if (Environment.TickCount64 - heldAt < 5000) return;
+            (heldAt, ms) = (Environment.TickCount64, 0);
+        }
         var address = SignUp();
         // GG takes about 0.1 s for the keyboard and as long again for the light bar, so they go side by side.
         var bar = Task.Run(() => Post(address, Bar, BarFrame(At)));
