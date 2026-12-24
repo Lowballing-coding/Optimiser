@@ -102,6 +102,7 @@ public partial class App : Application
         {
             Watcher = new GameWatcher(Backup);
             Watcher.Changed += () => Dispatcher.InvokeAsync(() => OnGamesChanged());
+            Watcher.Changed += Rgb.OnGames;
             Watcher.Warning += message => Dispatcher.InvokeAsync(() => Notify(message, Forms.ToolTipIcon.Warning));
         }
         catch (Exception ex) { WatcherError = ex.Message; }

@@ -87,10 +87,11 @@ public partial class RgbPage : UserControl
         custom.Background = want is { } mine && preset == null ? new SolidColorBrush(mine) : Paint("Surface");
         custom.Content = preset == null && want != null ? "" : "";
         HandBack.IsEnabled = want != null;
-        Preview.Show(want);
+        var shown = Rgb.Shown(want, Rgb.Playing);
+        Preview.Show(shown);
         SummaryDot.Fill = want == Rgb.Rainbow ? RainbowBrush : want == Rgb.Sweep ? SweepBrush : want is { } dot ? new SolidColorBrush(dot) : Brushes.Transparent;
 
-        var name = want is { A: 0 } ? $"the {preset}" : preset ?? (want is { } w ? Rgb.Hex(w) : "");
+        var name = shown != want ? "red while a game runs" : want is { A: 0 } ? $"the {preset}" : preset ?? (want is { } w ? Rgb.Hex(w) : "");
         var synced = (apps ?? []).Where(a => a.Lighting != null && last.Results.TryGetValue(a.Lighting, out var why) && why == null)
             .Select(a => a.Name).ToList();
         Summary.Text = want == null ? "Each app is showing its own lighting."
