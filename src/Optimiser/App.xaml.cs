@@ -44,6 +44,7 @@ public partial class App : Application
         var args = Environment.GetCommandLineArgs();
         if (Array.IndexOf(args, "--snapshot") is > 0 and var i && i + 1 < args.Length) // nobody's there to press OK
         {
+            Directory.CreateDirectory(args[i + 1]);
             File.WriteAllText(Path.Combine(args[i + 1], "problem.txt"), e.Exception.ToString());
             Process.GetCurrentProcess().Kill();
         }

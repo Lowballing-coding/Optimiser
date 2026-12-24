@@ -193,7 +193,7 @@ public sealed class Loop
     public static int Beats; // for the CI film, which checks that things move
 
     static readonly UIElement heart = new();
-    static readonly DependencyProperty BeatProperty = DependencyProperty.Register("Beat", typeof(double), typeof(Loop),
+    static readonly DependencyProperty BeatProperty = DependencyProperty.RegisterAttached("Beat", typeof(double), typeof(Loop),
         new PropertyMetadata(0.0, (_, _) => { Beats++; foreach (var loop in going) loop.Step(); }));
 
     readonly FrameworkElement on;
