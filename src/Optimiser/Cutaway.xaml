@@ -50,11 +50,12 @@
           <Path Data="M25,25h.1M350,25h.1M675,25h.1M25,312h.1M675,312h.1M25,475h.1M350,456h.1M675,475h.1" Stroke="#4A5057" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
           <Path Data="M44,20v18M49,20v18M54,20v18M59,20v18M64,20v18M69,20v18M74,20v18M79,20v18M84,20v18M89,20v18M94,20v18M99,20v18M104,20v18M109,20v18M114,20v18M119,20v18M124,20v18M129,20v18M134,20v18M139,20v18M144,20v18M149,20v18M154,20v18M159,20v18M164,20v18M169,20v18M174,20v18M179,20v18M184,20v18M189,20v18M194,20v18M508,20v18M513,20v18M518,20v18M523,20v18M528,20v18M533,20v18M538,20v18M543,20v18M548,20v18M553,20v18M558,20v18M563,20v18M568,20v18M573,20v18M578,20v18M583,20v18M588,20v18M593,20v18M598,20v18M603,20v18M608,20v18M613,20v18M618,20v18M623,20v18M628,20v18M633,20v18M638,20v18M643,20v18M648,20v18M653,20v18M658,20v18M20,62h16M20,67h16M20,72h16M20,77h16M20,82h16M20,87h16M20,92h16M20,97h16M20,102h16M20,107h16M20,112h16M20,117h16M20,122h16M20,127h16M20,132h16M20,137h16M20,142h16M20,147h16M20,152h16M20,157h16M20,162h16M20,167h16M20,172h16M20,177h16M20,182h16M20,187h16M664,62h16M664,67h16M664,72h16M664,77h16M664,82h16M664,87h16M664,92h16M664,97h16M664,102h16M664,107h16M664,112h16M664,117h16M664,122h16M664,127h16M664,132h16M664,137h16M664,142h16M664,147h16M664,152h16M664,157h16M664,162h16M664,167h16M664,172h16M664,177h16M664,182h16M664,187h16" Stroke="#5B636A" StrokeThickness="2" />
           </Canvas>
-          <Rectangle x:Name="LightGlow" Canvas.Left="44" Canvas.Top="452" Width="612" Height="36" Fill="{Binding Fill, ElementName=LightBar}" IsHitTestVisible="False">
-            <Rectangle.OpacityMask>
-              <RadialGradientBrush><GradientStop Color="#6A000000" Offset="0" /><GradientStop Color="#00000000" Offset="1" /></RadialGradientBrush>
-            </Rectangle.OpacityMask>
-          </Rectangle>
+          <Canvas x:Name="LightGlow" IsHitTestVisible="False">
+            <Rectangle Canvas.Left="46" Canvas.Top="452" Width="608" Height="35" RadiusX="17" RadiusY="17" />
+            <Rectangle Canvas.Left="50" Canvas.Top="456" Width="600" Height="27" RadiusX="13" RadiusY="13" />
+            <Rectangle Canvas.Left="54" Canvas.Top="460" Width="592" Height="19" RadiusX="9" RadiusY="9" />
+            <Rectangle Canvas.Left="57" Canvas.Top="463" Width="586" Height="13" RadiusX="6" RadiusY="6" />
+          </Canvas>
           <Rectangle x:Name="LightBar" Canvas.Left="60" Canvas.Top="466" Width="580" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="{StaticResource Line}"
                      Tag="RGB" ToolTip="Open RGB" Cursor="Hand" MouseLeftButtonUp="OnPart" />
         </Canvas>
@@ -98,9 +99,11 @@
                 Data="M484,146H488L497,155V212L510,229V258H544M544,265H504V231L491,214V161L484,153" />
         </Canvas>
         <Canvas x:Name="Pipes">
+          <Canvas x:Name="PipesStill">
           <Path Style="{StaticResource Pipe}" Opacity="0.95" Data="M44,30H190Q206,30 214,46L222,66Q228,78 246,78H456Q474,78 480,64L486,46Q496,30 512,30H656" />
           <Path Style="{StaticResource Pipe}" Opacity="0.83" Data="M48,30H184Q202,30 212,54L222,82Q228,94 246,94H456Q474,94 480,80L488,54Q499,30 517,30H652" />
           <Path Style="{StaticResource Pipe}" Opacity="0.71" Data="M52,30H178Q198,30 210,62L222,98Q228,110 246,110H456Q474,110 480,96L490,62Q502,30 522,30H648" />
+          </Canvas>
           <Path x:Name="Heat1" Style="{StaticResource Flow}" StrokeDashArray="3 13" Stroke="#8CFFF1E2" StrokeThickness="2.6"
                 Data="M286,78H246Q228,78 222,66L214,46Q206,30 190,30H44M270,94H246Q228,94 222,82L212,54Q202,30 184,30M278,110H246Q228,110 222,98L210,62Q198,30 178,30" />
           <Path x:Name="Heat2" Style="{StaticResource Flow}" StrokeDashArray="3 13" Stroke="#8CFFF1E2" StrokeThickness="2.6"
@@ -126,8 +129,8 @@
           </StackPanel>
         </Canvas>
         <Canvas x:Name="Dies">
-          <Ellipse x:Name="CpuGlow" Canvas.Left="187" Canvas.Top="18" Width="200" Height="200" IsHitTestVisible="False" />
-          <Ellipse x:Name="GpuGlow" Canvas.Left="323" Canvas.Top="18" Width="200" Height="200" IsHitTestVisible="False" />
+          <Ellipse x:Name="CpuGlow" CacheMode="BitmapCache" Canvas.Left="187" Canvas.Top="18" Width="200" Height="200" IsHitTestVisible="False" />
+          <Ellipse x:Name="GpuGlow" CacheMode="BitmapCache" Canvas.Left="323" Canvas.Top="18" Width="200" Height="200" IsHitTestVisible="False" />
           <Border x:Name="CpuDie" Tag="Heat" ToolTip="Open Heat" Cursor="Hand" MouseLeftButtonUp="OnPart" Canvas.Left="226" Canvas.Top="66" Width="122" Height="104" CornerRadius="6" Background="#F22E3338" BorderThickness="1.5"
                   BorderBrush="{StaticResource Edge}">
             <StackPanel Margin="13,8,6,0">

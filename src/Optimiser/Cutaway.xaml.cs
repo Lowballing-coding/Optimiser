@@ -34,6 +34,7 @@ public partial class Cutaway : UserControl
         layers = [(Slab3, -15), (Slab2, -10), (Slab1, -5), (Case, 0), (Battery, 48), (BoardSlab, 90), (Board, 96), (Pipes, 142), (FansLayer, 164), (Dies, 190)];
         labels = [Label(new(484, 66), 190, 16, "CPU and GPU"), Label(new(663, 128), 164, 96, "Fans"), Label(new(662, 262), 96, 176, "Motherboard"),
                   Label(new(662, 387), 48, 256, "Battery"), Label(new(699, 480), 0, 336, "Case")];
+        Place();
         (air1, air2) = (new(this, Air1, Shape.StrokeDashOffsetProperty, -8), new(this, Air2, Shape.StrokeDashOffsetProperty, -8));
         (heat1, heat2) = (new(this, Heat1, Shape.StrokeDashOffsetProperty, -16), new(this, Heat2, Shape.StrokeDashOffsetProperty, -16));
         (data, packets) = (new(this, Data, Shape.StrokeDashOffsetProperty, -28), new(this, Packets, Shape.StrokeDashOffsetProperty, -90));
@@ -43,7 +44,7 @@ public partial class Cutaway : UserControl
         {
             var scale = Drawing.TranslatePoint(new(700, 0), this).X - Drawing.TranslatePoint(new(), this).X;
             if (scale <= 0) return;
-            foreach (var part in new UIElement[] { CaseStill, BoardStill }) part.CacheMode = new BitmapCache(scale / 700 * VisualTreeHelper.GetDpi(this).DpiScaleX);
+            foreach (var part in new UIElement[] { CaseStill, BoardStill, PipesStill }) part.CacheMode = new BitmapCache(scale / 700 * VisualTreeHelper.GetDpi(this).DpiScaleX);
         }, DispatcherPriority.Loaded);
         IsVisibleChanged += (_, _) =>
         {
@@ -84,6 +85,7 @@ public partial class Cutaway : UserControl
     {
         var (apart, x, y) = ((double)GetValue(ApartProperty), (double)GetValue(LookXProperty), (double)GetValue(LookYProperty));
         foreach (var (part, lift) in layers) part.RenderTransform = new MatrixTransform(Lifted(lift, apart, x, y));
+        foreach (var under in new Shape[] { Slab1, Slab2, Slab3, BoardSlab }) under.Visibility = apart > 0 ? Visibility.Visible : Visibility.Hidden; // edges, right behind the rest until then
         Labels.Opacity = Math.Clamp((apart - 0.75) * 4, 0, 1);
         foreach (var (from, lift, row, line, _, _) in labels)
         {
@@ -198,8 +200,11 @@ public partial class Cutaway : UserControl
         var colour = Settings.GetText(Rgb.ColourSetting);
         try
         {
-            LightBar.Fill = sample || colour is "rainbow" or "sweep" ? new LinearGradientBrush(RgbPage.SweepBrush.GradientStops, 0) { SpreadMethod = GradientSpreadMethod.Repeat, RelativeTransform = barSlide }
-                : colour is null or "#000000" ? (Brush)FindResource("Line") : new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour));
+            Brush Light(double opacity) => sample || colour is "rainbow" or "sweep"
+                ? new LinearGradientBrush(RgbPage.SweepBrush.GradientStops, 0) { SpreadMethod = GradientSpreadMethod.Repeat, RelativeTransform = barSlide, Opacity = opacity }
+                : new SolidColorBrush(colour is null or "#000000" ? Color.FromRgb(0x3A, 0x3F, 0x45) : (Color)ColorConverter.ConvertFromString(colour)) { Opacity = opacity };
+            LightBar.Fill = Light(1);
+            foreach (Rectangle step in LightGlow.Children) step.Fill = Light(0.11); // each a little closer in, so it fades out from the bar
         }
         catch (FormatException) { } // not a colour
         var fans = i.Fans is [var a, var b, ..] ? $"{a:N0} and {b:N0} RPM" : "Speeds not known";
