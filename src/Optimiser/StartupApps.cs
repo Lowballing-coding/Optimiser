@@ -51,10 +51,10 @@ public static class StartupApps
                                      ?? family.Split('_')[0].Split('.')[^1], $"Microsoft Store app, {family}", $@"{StoreApps}\{family}\{task}", "State", Store: true));
             }
         // The name is the undo record's key. An app can have several startup tasks (iCloud has five): one still on is the one to show.
-        return [.. apps.GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.FirstOrDefault(a => !IsStopped(a)) ?? g.First())];
+        return [.. apps.Where(a => !a.Name.Contains("Defender", StringComparison.OrdinalIgnoreCase)).GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.FirstOrDefault(a => !IsStopped(a)) ?? g.First())];
     }
 
-    // Windows' own parts (like the Windows Security icon) aren't offered.
+    // Windows' own parts (like the Windows Security icon) aren't offered, and nor is the Microsoft Defender app from the Store.
     static bool IsWindows(string command) =>
         Environment.ExpandEnvironmentVariables(command).TrimStart('"')
             .StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase);

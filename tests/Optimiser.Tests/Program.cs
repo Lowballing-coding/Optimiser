@@ -824,7 +824,7 @@ static string Doubles(string guid, int blue, int orange, int clock, int mateShor
     "Game":{"PlaylistId":{{{playlist}}},"TimeSeconds":{{{clock}}},"Teams":[{"TeamNum":0,"Score":{{{blue}}}},{"TeamNum":1,"Score":{{{orange}}}}]}}
     """;
 static JsonObject Json(string text) => (JsonObject)JsonNode.Parse(text)!;
-static string Tap(string who, int team, int x, int y, int z = 95) => $$$"""{"Players":[{"Name":"{{{who}}}","TeamNum":{{{team}}}}],"Ball":{"PostHitSpeed":2000,"Location":{"X":{{{x}}},"Y":{{{y}}},"Z":{{{z}}} } } }""";
+static string Tap(string who, int team, int x, int y, int z = 95) => $$$"""{"Players":[{"Name":"{{{who}}}","TeamNum":{{{team}}}}],"Ball":{"PostHitSpeed":72.5,"Location":{"X":{{{x}}},"Y":{{{y}}},"Z":{{{z}}} } } }""";
 static Played? Doubled(string end, int playlist = 11)
 {
     var follower = new MatchFollower("abcdef12");
@@ -858,7 +858,10 @@ var flier = new MatchFollower("abcdef12");
 flier.On("UpdateState", Json(Doubles("D", 1, 0, 300)), 0);
 foreach (var (at, who, team, z) in new[] { (1.0, "Me", 0, 900), (1.1, "Me", 0, 950), (2, "C", 1, 95), (3, "Me", 0, 900), (4, "Me", 0, 1100), (5, "C", 1, 900), (6, "Mate", 0, 95) })
     flier.On("BallHit", Json(Tap(who, team, 0, 0, z)), at);
-Check(flier.On("MatchDestroyed", Json("{}"), 9) is { Me: { Air: 2, AirLost: 1 }, Others: { Air: 1, AirLost: 1 } }, "a first touch in the air is lost when they get the ball before your second");
+flier.On("UpdateState", Json(Doubles("D", 1, 0, 290).Replace("\"Shots\":3", "\"Shots\":4")), 7);
+Check(flier.On("MatchDestroyed", Json("{}"), 9) is { Me: { Power: 72, Air: 2, AirLost: 1 }, Others: { Air: 1, AirLost: 1 } }, "a first touch in the air is lost when they get the ball before your second, and a shot's speed is the game's own km/h");
+bool Speeds(int power) => Coach.Compare([five[0] with { Me = new(Shots: 3, Turns: 9, Power: power), Others = new(Shots: 9, Power: 3 * power) }]).Any(c => c.Lesson == "power");
+Check(Speeds(200) && !Speeds(7), "shot speeds saved too low by older versions don't count");
 
 Check(Lessons.All.DistinctBy(l => l.Id).Count() == Lessons.All.Length && Lessons.All.All(l => Drills.Skills.Contains(l.Skill))
       && Coach.Compare([.. five.Select(m => m with { Me = m.Me with { Turns = 40, Air = 3 }, TeamTurns = 50, KickoffsWon = 1 })]).All(c => Lessons.Get(c.Lesson).Id == c.Lesson)
