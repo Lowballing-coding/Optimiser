@@ -347,11 +347,11 @@ public sealed class GameWatcher : IDisposable
             profileOn = false;
             RestorePowerMode();
         }
+        BackgroundApps.Release();
         starts.Stop();
         stops.Stop();
         starts.Dispose();
         stops.Dispose();
-        BackgroundApps.Release();
         if (Settings.Get(DesktopHzSetting, false)) FullRates();
         QuietProfile.Lift();
         lock (rates) Fans.ForGame(false);

@@ -81,7 +81,7 @@ public static partial class BackgroundApps
         lock (gate)
         {
             BackgroundApps.games = games;
-            if (!playing) Release();
+            if (!playing || App.Exiting) Release(); // nothing would put them back
             else if (Settings.GetList(HeldSetting).Length == 0) Hold();
         }
     }
