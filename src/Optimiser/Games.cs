@@ -116,7 +116,8 @@ public static partial class Games
     }
 
     // The Xbox app leaves a hidden .GamingRoot file at the top of each drive it installs to: "RGBX", how many folders, then
-    // each folder's path on that drive. A game is a folder in there with a Content folder inside.
+    // each folder's path on that drive. A game is a folder in there whose Content folder has its manifest; ones without are
+    // leftovers or add-ons.
     public static List<Game> Xbox(string drive)
     {
         var games = new List<Game>();
@@ -130,7 +131,7 @@ public static partial class Games
             {
                 var library = Path.GetFullPath(Path.Combine(drive, path.TrimStart('\\')));
                 if (Directory.Exists(library) && !TooBroad(library))
-                    games.AddRange(Directory.EnumerateDirectories(library).Where(d => Directory.Exists(Path.Combine(d, "Content")))
+                    games.AddRange(Directory.EnumerateDirectories(library).Where(d => File.Exists(Path.Combine(d, "Content", "MicrosoftGame.config")) || File.Exists(Path.Combine(d, "Content", "appxmanifest.xml")))
                         .Select(d => new Game(Path.GetFileName(d), d, "Xbox")));
             }
         }

@@ -16,7 +16,7 @@ public static class Health
 
     // The facts are passed in, so the scoring can be checked without this PC's numbers.
     public static List<HealthItem> Items(double? hottest, DateTime? driver, int startupApps, double freeGb, double totalGb, int? updates, bool restart, DateTime now,
-        string? installed = null, string? latest = null, int ramSticks = 0, int ramSlots = 0, bool? memoryIntegrity = null)
+        string? installed = null, string? latest = null, int ramSticks = 0, int ramSlots = 0, bool? memoryIntegrity = null, bool noScreenDriver = false)
     {
         var items = new List<HealthItem>();
         if (hottest is { } t)
@@ -32,6 +32,9 @@ public static class Health
             items.Add(new("Nvidia driver", days <= 90 ? 20 : days <= 180 ? 10 : 0, 20,
                 days <= 90 ? $"From {d:MMMM yyyy}, recent enough." : $"From {d:MMMM yyyy}. The NVIDIA App updates it in a couple of clicks."));
         }
+        if (noScreenDriver)
+            items.Add(new("Built-in graphics", 0, 15, "They have no driver, so a screen that runs off them is slow and stuck at a low refresh rate. "
+                + "Turn on Discrete Graphics Mode if your laptop has it, or install the graphics driver from the laptop maker's website."));
         // One stick with a slot free means single-channel: half the memory bandwidth, which costs FPS in CPU-heavy games.
         if (ramSticks == 1 && ramSlots >= 2)
             items.Add(new("Memory", 0, 15, $"One stick in 1 of {ramSlots} slots, so it runs single-channel at half the speed it could. "
@@ -66,7 +69,7 @@ public static class Health
         using (var k = Reg.Open(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")) restart = k != null;
         return Items(Heat.Hottest(), App.Hardware?.NvidiaDriverDate, startups, drive.AvailableFreeSpace / 1e9, drive.TotalSize / 1e9,
             PendingUpdates(), restart, DateTime.Now, App.Hardware?.NvidiaDriverVersion, NvidiaDrivers.Latest,
-            App.Hardware?.RamSticks ?? 0, App.Hardware?.RamSlots ?? 0, MemoryIntegrity());
+            App.Hardware?.RamSticks ?? 0, App.Hardware?.RamSlots ?? 0, MemoryIntegrity(), App.Hardware?.BuiltInWithoutDriver == true);
     }
 
     // Whether it's really running, not just switched on. Null if Windows won't say.

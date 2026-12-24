@@ -12,8 +12,11 @@ public record Hardware(string Cpu, int PCores, int ECores, int Threads, string[]
     public bool HasNvidia => Gpus.Any(g => g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
     public bool HasDedicatedGpu => Gpus.Any(IsDedicated);
     // Intel graphics, or AMD's built-in "Radeon Graphics". MSI laptops hide it in Discrete Graphics Mode.
-    public bool HasIntegratedGpu => Gpus.Any(g => !IsDedicated(g)
+    public bool HasIntegratedGpu => BuiltInWithoutDriver || Gpus.Any(g => !IsDedicated(g)
         && (g.Contains("Intel", StringComparison.OrdinalIgnoreCase) || g.Contains("Radeon", StringComparison.OrdinalIgnoreCase)));
+    // Windows' stand-in driver next to a real graphics card: the built-in graphics came back, as after a BIOS update that
+    // resets Discrete Graphics Mode, and has no driver of its own.
+    public bool BuiltInWithoutDriver => IsLaptop && HasDedicatedGpu && Gpus.Any(g => g.Contains("Basic Display", StringComparison.OrdinalIgnoreCase));
 
     // Names like "NVIDIA GeForce RTX 3070 Ti Laptop GPU", "AMD Radeon RX 6800M", "Radeon Pro W6800" or
     // "Intel Arc A770". Plain "Intel Arc Graphics" and "AMD Radeon(TM) Graphics" are built into the CPU.

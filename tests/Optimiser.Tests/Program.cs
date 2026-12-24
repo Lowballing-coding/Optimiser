@@ -75,6 +75,8 @@ Hardware Fake(params string[] gpus) => new("cpu", 6, 8, 20, gpus, 32, "Micro-Sta
 Check(Fake("NVIDIA GeForce RTX 3070 Ti Laptop GPU", "Intel(R) Iris(R) Xe Graphics") is { HasIntegratedGpu: true, HasDedicatedGpu: true, IsMsi: true },
       "hybrid graphics detected");
 Check(Fake("NVIDIA GeForce RTX 3070 Ti Laptop GPU") is { HasIntegratedGpu: false }, "discrete graphics mode detected");
+Check(Fake("Microsoft Basic Display Adapter", "NVIDIA GeForce RTX 3070 Ti Laptop GPU") is { HasIntegratedGpu: true, BuiltInWithoutDriver: true }
+      && Fake("Microsoft Basic Display Adapter") is { HasIntegratedGpu: false }, "built-in graphics without a driver still counts as there");
 Check(Fake("AMD Radeon(TM) Graphics", "AMD Radeon RX 6800M") is { HasIntegratedGpu: true, HasDedicatedGpu: true, HasNvidia: false },
       "AMD integrated and dedicated told apart");
 Check(Fake("Intel(R) Arc(TM) A770 Graphics") is { HasDedicatedGpu: true, HasIntegratedGpu: false }, "Intel Arc card is dedicated");
@@ -183,7 +185,9 @@ Check(Games.FromRegistry(key + @"\Store", "path", "gameName", "Battle.net", Game
       "Battle.net games picked out of the installed programs, without Battle.net itself");
 var xboxDrive = Directory.CreateDirectory(Path.Combine(epic, "xbox")).FullName;
 Directory.CreateDirectory(Path.Combine(xboxDrive, "XboxGames", "Halo Infinite", "Content"));
+File.WriteAllText(Path.Combine(xboxDrive, "XboxGames", "Halo Infinite", "Content", "MicrosoftGame.config"), "");
 Directory.CreateDirectory(Path.Combine(xboxDrive, "XboxGames", "GameSave"));
+Directory.CreateDirectory(Path.Combine(xboxDrive, "XboxGames", "7792D9CE-355A-493C-AFBD-768F4A77C3B0", "Content", "data")); // an add-on's leftovers, as on Peter's laptop
 File.WriteAllBytes(Path.Combine(xboxDrive, ".GamingRoot"), [.. "RGBX"u8, 1, 0, 0, 0, .. System.Text.Encoding.Unicode.GetBytes("XboxGames\0")]);
 Check(Games.Xbox(xboxDrive).SequenceEqual([new Game("Halo Infinite", Path.Combine(xboxDrive, "XboxGames", "Halo Infinite"), "Xbox")]) && Games.Xbox(epic).Count == 0,
       "Xbox games found from the drive's .GamingRoot");
@@ -1116,7 +1120,8 @@ Check(GameCheck.RocketLeague("[Other]\r\nUseVsync=False\r\n[SystemSettings]\r\nB
 
 // Background apps: paused and slowed for a game, then put back, on a program started for it.
 Check(BackgroundApps.Allowed(@"C:\Users\me\AppData\Local\Discord\app-1.0\Discord.exe", []) && !BackgroundApps.Allowed(Environment.SystemDirectory + @"\svchost.exe", [])
-      && !BackgroundApps.Allowed(@"C:\Program Files\NVIDIA Corporation\NVIDIA App\NVIDIA App.exe", []) && !BackgroundApps.Allowed(@"D:\Games\X\tool.exe", [new("X", @"D:\Games\X", "Steam")]),
+      && !BackgroundApps.Allowed(@"C:\Program Files\NVIDIA Corporation\NVIDIA App\NVIDIA App.exe", []) && !BackgroundApps.Allowed(@"D:\Games\X\tool.exe", [new("X", @"D:\Games\X", "Steam")])
+      && !BackgroundApps.Allowed(@"C:\Program Files\WindowsApps\Microsoft.SecHealthUI\MicrosoftSecurityApp.exe", []) && !BackgroundApps.Allowed(@"C:\Program Files\GameInput\GameInputRawInputProxy.exe", []),
       "background apps leave Windows, drivers and games alone");
 var idle = Path.GetFileName(Environment.ProcessPath!);
 using (var spare = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--idle") { CreateNoWindow = true, UseShellExecute = false })!)
@@ -1308,6 +1313,7 @@ Check(Health.Items(null, DateTime.Now, 0, 0, 0, null, false, DateTime.Now, "560.
       && Health.Items(null, DateTime.Now.AddDays(-400), 0, 0, 0, null, false, DateTime.Now, "566.36", "566.36")[0].Points == 20,
       "health score: the driver counts against Nvidia's newest when that's known, not its age");
 Check(Health.Score(Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, memoryIntegrity: false)) == 100, "Memory Integrity is shown without costing any points");
+Check(Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, noScreenDriver: true)[0] is { Name: "Built-in graphics", Points: 0 }, "built-in graphics without a driver costs points");
 Check(Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 1, ramSlots: 2)[0] is { Name: "Memory", Points: 0 }
       && Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 2, ramSlots: 2)[0].Points == 15
       && Health.Items(null, null, 0, 0, 0, null, false, DateTime.Now, ramSticks: 1, ramSlots: 1).Count == 1,
