@@ -87,6 +87,17 @@ public static class Rgb
         Refresh();
     }
 
+    // What the lights show for a picked colour: both rainbows turn red while a game runs, because moving the laptop's lights
+    // keeps GG busy with over half a processor core. Red was Peter's pick.
+    public static Color? Shown(Color? picked, bool playing) => playing && picked is { A: 0 } ? Colors.Red : picked;
+    public static bool Playing => App.Watcher?.Playing.Count > 0;
+
+    public static void OnGames()
+    {
+        Refresh();
+        Changed?.Invoke();
+    }
+
     public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
     // The rainbow's colour at this moment: once round the colour wheel every 10 seconds.
@@ -128,10 +139,11 @@ public static class Rgb
         while (true)
         {
             var c = Colour;
+            var shown = Shown(c, Playing);
             string? why = null;
             try
             {
-                if (c is { } x)
+                if (shown is { } x)
                 {
                     showing = true;
                     if ((why = lighting.Missing) == null)
@@ -156,13 +168,13 @@ public static class Rgb
                 };
             }
             Report(lighting, c, why);
-            if (c == Sweep && why == null)
+            if (shown == Sweep && why == null)
             {
                 // Even steps, making up for how long the round took, but always with a breather for the keyboards.
                 next = Math.Max(next + Frame, Now);
                 Sleep(Math.Max(10, next - Now));
             }
-            else wake.WaitOne(c == null ? Timeout.Infinite : c == Rainbow && why == null ? 100 : 5000);
+            else wake.WaitOne(c == null ? Timeout.Infinite : shown == Rainbow && why == null ? 100 : 5000);
         }
     }
 
@@ -249,7 +261,6 @@ public class SteelSeries : Lighting
                                       Path.Combine(Data, @"SteelSeries\GG\coreProps.json")];
     string? url; // GameSense's address, once Optimiser is signed up
     int count;   // a fresh value each time, so GG never skips an event as a repeat
-    long heldAt = -5000; // when the still rainbow was last sent during a game
 
     public override string? Missing => Props.Any(File.Exists) || MsiLights.Present ? null : "It isn't running.";
 
@@ -277,12 +288,6 @@ public class SteelSeries : Lighting
     {
         Color At(double x) => Rgb.SweepAt(ms, x);
         if (Direct) { MsiLights.Stream(At); return; }
-        if (App.Watcher?.Playing.Count > 0)
-        {
-            // Moving the lights keeps GG busy with over half a processor core, so the rainbow stands still during a game.
-            if (Environment.TickCount64 - heldAt < 5000) return;
-            (heldAt, ms) = (Environment.TickCount64, 0);
-        }
         var address = SignUp();
         // GG takes about 0.1 s for the keyboard and as long again for the light bar, so they go side by side.
         var bar = Task.Run(() => Post(address, Bar, BarFrame(At)));
@@ -294,7 +299,7 @@ public class SteelSeries : Lighting
     {
         if (Direct)
         {
-            if (Rgb.Colour == Rgb.Rainbow) MsiLights.Stream(_ => c);
+            if (Rgb.Shown(Rgb.Colour, Rgb.Playing) == Rgb.Rainbow) MsiLights.Stream(_ => c);
             else MsiLights.Show(c);
         }
         else Post(SignUp(), Event, new() { ["colour"] = Rgbs(c) });

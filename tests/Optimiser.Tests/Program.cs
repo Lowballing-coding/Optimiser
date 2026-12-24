@@ -404,6 +404,9 @@ Check(Rgb.RainbowAt(0) == System.Windows.Media.Color.FromRgb(255, 0, 0) && Rgb.R
       && Rgb.RainbowAt(5000) == System.Windows.Media.Color.FromRgb(0, 255, 255) && Rgb.RainbowAt(10000) == Rgb.RainbowAt(0)
       && Rgb.RainbowAt(1234) != Rgb.Rainbow,
       "the rainbow goes round the colour wheel every 10 seconds");
+Check(Rgb.Shown(Rgb.Sweep, true) == System.Windows.Media.Colors.Red && Rgb.Shown(Rgb.Rainbow, true) == System.Windows.Media.Colors.Red
+      && Rgb.Shown(Rgb.Sweep, false) == Rgb.Sweep && Rgb.Shown(System.Windows.Media.Colors.Blue, true) == System.Windows.Media.Colors.Blue && Rgb.Shown(null, true) == null,
+      "turns the rainbows red during a game, and leaves a picked colour or an app's own lighting alone");
 Check(Rgb.SweepAt(0, 0.7) == Rgb.SweepAt(1000, 1) && Rgb.SweepAt(0, 0) == Rgb.SweepAt(0, 1) && Rgb.SweepAt(0, 0) != Rgb.SweepAt(0, 0.5),
       "the sweep is one rainbow across, moving left to right");
 var startMenu = StartMenu.Apps();
