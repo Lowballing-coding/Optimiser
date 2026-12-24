@@ -38,12 +38,12 @@ public partial class Cutaway : UserControl
         (heat1, heat2) = (new(this, Heat1, Shape.StrokeDashOffsetProperty, -16), new(this, Heat2, Shape.StrokeDashOffsetProperty, -16));
         (data, packets) = (new(this, Data, Shape.StrokeDashOffsetProperty, -28), new(this, Packets, Shape.StrokeDashOffsetProperty, -90));
         _ = new Loop(this, barSlide, TranslateTransform.XProperty, 1, 5);
-        // What doesn't move is kept as pictures at the size it's shown, as the parts that do are in front of nearly all of it.
+        // The busiest parts that don't move are kept as pictures at the size they're shown, as things move in front of them. Not the words, which would blur.
         SizeChanged += (_, _) => Dispatcher.InvokeAsync(() =>
         {
             var scale = Drawing.TranslatePoint(new(700, 0), this).X - Drawing.TranslatePoint(new(), this).X;
             if (scale <= 0) return;
-            foreach (var part in new UIElement[] { CaseStill, Battery, BoardStill }) part.CacheMode = new BitmapCache(scale / 700 * VisualTreeHelper.GetDpi(this).DpiScaleX);
+            foreach (var part in new UIElement[] { CaseStill, BoardStill }) part.CacheMode = new BitmapCache(scale / 700 * VisualTreeHelper.GetDpi(this).DpiScaleX);
         }, DispatcherPriority.Loaded);
         IsVisibleChanged += (_, _) =>
         {

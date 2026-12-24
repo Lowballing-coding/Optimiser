@@ -78,19 +78,19 @@
                 Stroke="#3D454B" StrokeThickness="1.6" />
           <Rectangle x:Name="Stick1" Canvas.Left="196" Canvas.Top="222" Width="150" Height="24" RadiusX="3" RadiusY="3" Fill="#33393E" Stroke="#5B636A" />
           <Path x:Name="Chips1" Fill="#4A5157" Data="M204,227h12v14h-12zM221,227h12v14h-12zM238,227h12v14h-12zM255,227h12v14h-12zM272,227h12v14h-12zM289,227h12v14h-12zM306,227h12v14h-12zM323,227h12v14h-12z" />
-          <TextBlock x:Name="Slot1" Canvas.Left="196" Canvas.Top="253" Width="150" Style="{StaticResource Note}" />
           <Rectangle x:Name="Stick2" Canvas.Left="354" Canvas.Top="222" Width="150" Height="24" RadiusX="3" RadiusY="3" Fill="#33393E" Stroke="#5B636A" />
           <Path x:Name="Chips2" Fill="#4A5157" Data="M362,227h12v14h-12zM379,227h12v14h-12zM396,227h12v14h-12zM413,227h12v14h-12zM430,227h12v14h-12zM447,227h12v14h-12zM464,227h12v14h-12zM481,227h12v14h-12z" />
-          <TextBlock x:Name="Slot2" Canvas.Left="354" Canvas.Top="253" Width="150" Style="{StaticResource Note}" />
 
           <Rectangle Canvas.Left="38" Canvas.Top="248" Width="118" Height="28" RadiusX="3" RadiusY="3" Fill="#2B3034" Stroke="#4A5157" />
           <Rectangle Canvas.Left="46" Canvas.Top="254" Width="30" Height="16" Fill="#454C52" />
           <Rectangle Canvas.Left="82" Canvas.Top="254" Width="30" Height="16" Fill="#454C52" />
-          <TextBlock x:Name="Disk" Canvas.Left="38" Canvas.Top="282" Style="{StaticResource Note}" />
           <Rectangle Canvas.Left="544" Canvas.Top="248" Width="118" Height="28" RadiusX="3" RadiusY="3" Fill="#2B3034" Stroke="#4A5157" />
           <Path Data="M556,262h20M582,256v12M590,256v12M598,256v12" Stroke="#5B636A" StrokeThickness="3" />
-          <TextBlock x:Name="Ping" Canvas.Left="544" Canvas.Top="282" Style="{StaticResource Note}" Text="Measuring ping" />
           </Canvas>
+          <TextBlock x:Name="Slot1" Canvas.Left="196" Canvas.Top="253" Width="150" Style="{StaticResource Note}" />
+          <TextBlock x:Name="Slot2" Canvas.Left="354" Canvas.Top="253" Width="150" Style="{StaticResource Note}" />
+          <TextBlock x:Name="Disk" Canvas.Left="38" Canvas.Top="282" Style="{StaticResource Note}" />
+          <TextBlock x:Name="Ping" Canvas.Left="544" Canvas.Top="282" Style="{StaticResource Note}" Text="Measuring ping" />
           <!-- Light on the routes: how busy the CPU is, and the ping's packets going out and back -->
           <Path x:Name="Data" Style="{StaticResource Flow}" StrokeDashArray="5 23" Stroke="{StaticResource Text}" StrokeThickness="1.6"
                 Data="M240,170V222M260,222V170M280,170V222M300,222V170M348,96h14M362,112h-14M226,146H212L203,155V212L190,229V258H156" />
