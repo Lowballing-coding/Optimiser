@@ -48,7 +48,7 @@ public static class Heat
         catch { } // a watchdog that crashes the app would be worse than a missed spike
     }
 
-    const string Cpu = "CPU", Gpu = "GPU";
+    public const string Cpu = "CPU", Gpu = "GPU";
 
     // The CPU and GPU by MSI's own sensors on a laptop Optimiser knows, then every thermal zone Windows reports by its short
     // name (TZ00 and so on). Empty on PCs without any.

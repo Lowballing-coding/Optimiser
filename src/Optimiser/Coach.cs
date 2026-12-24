@@ -41,6 +41,8 @@ public record Compared(string Lesson, string What, double Mine, double Theirs, s
 {
     public bool Weakest { get; init; }
     public string Info => $"You {Mine.ToString(Format)}, others {Theirs.ToString(Format)}";
+    public double MineBar => Mine == 0 ? 0 : 100 * Mine / Math.Max(Mine, Theirs); // the longer of the two fills its line
+    public double TheirsBar => Theirs == 0 ? 0 : 100 * Theirs / Math.Max(Mine, Theirs);
 
     // Under 1 is behind. Counts get half a one added on both sides, so 0 against 0.2 isn't the worst thing there is.
     public double Level => (Less ? Theirs + Some : Mine + Some) / (Less ? Mine + Some : Theirs + Some);

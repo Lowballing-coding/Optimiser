@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -108,6 +110,8 @@ public record BenchRow(BenchRun Run, BenchRun? Before)
 public record HealthRow(HealthItem Item)
 {
     public string Score => Item.Max == 0 ? "" : $"{Item.Points}/{Item.Max}";
+    public bool Scored => Item.Max > 0;
+    public double Percent => Item.Max == 0 ? 0 : 100.0 * Item.Points / Item.Max;
 }
 
 // One place Disk cleanup found files in; Picked says whether Delete includes it.
@@ -138,11 +142,17 @@ public partial class MainWindow : Window
     double cpuPeakGhz; // ponytail: the meter runs to the highest seen since the page opened; no API gives the turbo ceiling
     readonly Queue<double> gpuLoads = new(); // the last 5 s, so the bottleneck note doesn't flicker
     FpsSession? picked; // a past session picked in Recent sessions; null shows the game being played, or the last one
+    readonly Loop working;
     int refreshRate;    // the fastest screen's now, for the FPS tile's meter
 
     public MainWindow()
     {
         InitializeComponent();
+        Motion.Watch(this);
+        working = new(Working, WorkingLight, TranslateTransform.XProperty, 2, 1.4);
+        PreviewMouseMove += (_, e) => Board.Lamp(e.GetPosition(Board) is { X: > 0 } at ? at : null);
+        MouseLeave += (_, _) => Board.Lamp(null);
+        LaptopDrawing.Open += page => NavButtons.First(b => (string)b.Tag == page).IsChecked = true;
         ((RadioButton)Nav.Children[0]).IsChecked = true;
         KeysTip.Text = $"Tip: Ctrl+1 to Ctrl+{Math.Min(9, NavButtons.Length)} jump straight to each page. "; // follows the pages
         StateChanged += (_, _) => ShowState();
@@ -152,6 +162,7 @@ public partial class MainWindow : Window
             // A pin made from the window starts this copy. Updates replace it in place, so the pin keeps working.
             try { Taskbar.SetIdentity(new WindowInteropHelper(this).Handle, Environment.ProcessPath!); }
             catch { } // only changes how the taskbar groups the window
+            WorkArea.Round(new WindowInteropHelper(this).Handle);
             var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
             source.AddHook(WorkArea.Hook);
             source.AddHook(OnHotkeyMessage);
@@ -271,7 +282,7 @@ public partial class MainWindow : Window
 
     void ShowHealth(List<HealthItem> items)
     {
-        HealthScore.Text = $"{Health.Score(items)} of 100";
+        Motion.Count(HealthScore, Health.Score(items), "{0:0} of 100", 900);
         HealthNote.Text = items.MaxBy(i => i.Max - i.Points) is { } worst && worst.Points < worst.Max ? $"Look at: {worst.Name}" : "Nothing to fix";
         HealthList.ItemsSource = items.Select(i => new HealthRow(i)).ToList();
     }
@@ -403,7 +414,8 @@ public partial class MainWindow : Window
         ShowChanges();
         var settings = Tweaks.AppSettings().Select(ToRow).ToList();
         UpdateSettings.ItemsSource = settings.Where(r => r.Item.Group == Tweaks.UpdatesGroup).ToList();
-        ProfileSettings.ItemsSource = settings.Where(r => r.Item.Group != Tweaks.UpdatesGroup).ToList();
+        ProfileSettings.ItemsSource = settings.Where(r => r.Item.Group == Tweaks.GamingProfile).ToList();
+        LookSettings.ItemsSource = settings.Where(r => r.Item.Group == Tweaks.LookGroup).ToList();
         if (App.Hardware == null) return;
         rows = Tweaks.All(App.Backup).Where(o => o.AppliesTo(App.Hardware)).Select(ToRow).ToList();
         SetList.ItemsSource = setRows = [.. Sets.Load().Select(s => new SetRow(s.Name, [.. SetCandidates.Where(r => s.Items.Contains(r.Name))]))];
@@ -411,7 +423,7 @@ public partial class MainWindow : Window
         var scored = rows.Where(r => r.Item.CountsToScore).ToList();
         var score = scored.Count == 0 ? 100 : 100 * scored.Count(r => r.On) / scored.Count;
         var left = scored.Where(r => !r.On).ToList();
-        ScoreText.Text = $"{score}% optimised";
+        Motion.Count(ScoreText, score, "{0:0}% optimised", 900);
         ShowSummary();
 
         var notices = new List<string>();
@@ -523,11 +535,12 @@ public partial class MainWindow : Window
         }
         busy = true;
         StatusText.Text = doing;
+        Working.Visibility = Visibility.Visible;
         var firstChange = App.Backup.Snapshot().Count == 0;
         var ok = true;
         try
         {
-            await Task.Run(action);
+            await Task.WhenAll(Task.Run(action), Task.Delay(Motion.On ? 280 : 0)); // a switch finishes its slide before Refresh replaces it
             StatusText.Text = done;
             if (firstChange && App.Backup.Snapshot().Count > 0 && App.Backup.RestorePointError is { } error)
                 StatusText.Text += $" No restore point was made ({error}), but the original settings are saved on the Backups page.";
@@ -538,6 +551,7 @@ public partial class MainWindow : Window
             ok = false;
         }
         busy = false;
+        Working.Visibility = Visibility.Collapsed;
         Refresh();
         return ok;
     }
@@ -572,8 +586,17 @@ public partial class MainWindow : Window
     {
         var todo = Tweaks.All(App.Backup)
             .Where(o => o.AppliesTo(App.Hardware) && o.CountsToScore && o.TurnOn != null && !o.IsOn()).ToList();
+        if (!busy && Motion.On)
+        {
+            Board.Pulse(ApplyAllButton);
+            foreach (var row in Recommended.Items) // one after another, then Refresh shows what really took
+                if (((Row)row).IsSwitch && Find<CheckBox>(Recommended.ItemContainerGenerator.ContainerFromItem(row)) is { } box) { box.IsChecked = true; await Task.Delay(110); }
+        }
         await FlipAll(todo, true, $"Applying {todo.Count} optimisations…", $"Applied {todo.Count} optimisations.");
     }
+
+    static T? Find<T>(DependencyObject? inside) where T : DependencyObject => inside is null or T ? inside as T
+        : Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(inside)).Select(i => Find<T>(VisualTreeHelper.GetChild(inside, i))).FirstOrDefault(f => f != null);
 
     // One failing doesn't stop the rest.
     async Task FlipAll(List<Optimisation> todo, bool on, string doing, string done)
@@ -647,8 +670,10 @@ public partial class MainWindow : Window
         foreach (FrameworkElement p in Pages.Children)
         {
             p.Visibility = p.Name == page ? Visibility.Visible : Visibility.Collapsed;
-            if (p.Name == page && SystemParameters.ClientAreaAnimation)
-                p.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            if (p.Name != page || !IsLoaded) continue;
+            var from = Board.Middle((RadioButton)sender);
+            Board.Pulse(from);
+            Motion.Reveal(p, Board.TranslatePoint(from, Pages));
         }
         if (page == "Home" && IsLoaded && App.Hardware != null) ShowSummary(); // the mode may have changed on the Laptop page
         if (page == "Games" && !sample) _ = ShowGameExtras();
@@ -671,6 +696,7 @@ public partial class MainWindow : Window
     // laptop's RTX GPU from going to sleep.
     void ShowStats()
     {
+        Motion.Check();
         var onScreen = Stats.Visibility == Visibility.Visible && IsVisible && WindowState != WindowState.Minimized;
         Network.ForPage = onScreen || Home.IsVisible && WindowState != WindowState.Minimized; // the drawing on Home shows the ping
         if (!onScreen) return;
@@ -1033,7 +1059,7 @@ public partial class MainWindow : Window
         BenchBar.Value = 0;
         try
         {
-            var run = await Benchmark.Run(SwitchesOn(), f => Dispatcher.InvokeAsync(() => BenchBar.Value = Math.Min(100, f * 100)));
+            var run = await Benchmark.Run(SwitchesOn(), f => Dispatcher.InvokeAsync(() => Motion.To(BenchBar, System.Windows.Controls.Primitives.RangeBase.ValueProperty, Math.Min(100, f * 100), 900, fps: 30)));
             BenchText.Text = run.Ending == "Finished" ? $"Scored {run.Score:N0}." : $"Scored {run.Score:N0}. {run.Ending}.";
             if (run.Ending.StartsWith("Stopped")) BenchText.Text += " A run that didn't finish isn't kept.";
         }
@@ -1336,7 +1362,7 @@ public partial class MainWindow : Window
     void ShowProgress(int? percent)
     {
         UpdateProgress.Visibility = percent == null ? Visibility.Collapsed : Visibility.Visible;
-        UpdateBar.Value = percent ?? 0;
+        Motion.To(UpdateBar, RangeBase.ValueProperty, percent ?? 0, from: percent is null or 0 ? 0 : null);
         UpdatePercent.Text = $"{percent}%";
     }
 
@@ -1349,11 +1375,6 @@ public partial class MainWindow : Window
     StatTile? TileAt(Point p) => Tiles.Children.OfType<StatTile>().FirstOrDefault(t => t.IsVisible && LayoutInformation.GetLayoutSlot(t).Contains(p));
 
     static Point SlotOf(StatTile t) => LayoutInformation.GetLayoutSlot(t).TopLeft;
-
-    // Eases a value to its target, or jumps there when Windows animations are off.
-    static void Ease(IAnimatable target, DependencyProperty property, double? from, double to) =>
-        target.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 240 : 0))
-            { From = from, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
 
     // Drag a stat tile to move it: it lifts and follows the pointer, the others glide out of its way, and the order is kept.
     void OnTileDown(object sender, MouseButtonEventArgs e)
@@ -1375,10 +1396,11 @@ public partial class MainWindow : Window
             foreach (var t in Tiles.Children.OfType<StatTile>()) Panel.SetZIndex(t, t == dragging ? 1 : 0);
             dragging.Move.BeginAnimation(TranslateTransform.XProperty, null); // follow the pointer, not a leftover glide
             dragging.Move.BeginAnimation(TranslateTransform.YProperty, null);
+            dragging.Background = (Brush)FindResource("Bg"); // hides the tiles it's dragged over
             grab = dragStart - SlotOf(dragging);
-            Ease(dragging.Lift, ScaleTransform.ScaleXProperty, null, 1.04);
-            Ease(dragging.Lift, ScaleTransform.ScaleYProperty, null, 1.04);
-            Ease(dragging, OpacityProperty, null, 0.92);
+            Motion.To(dragging.Lift, ScaleTransform.ScaleXProperty, 1.04);
+            Motion.To(dragging.Lift, ScaleTransform.ScaleYProperty, 1.04);
+            Motion.To(dragging, OpacityProperty, 0.92);
         }
         if (TileAt(p) is { } over && over != dragging)
         {
@@ -1392,8 +1414,8 @@ public partial class MainWindow : Window
             {
                 var shift = at - SlotOf(t);
                 if (t == dragging || shift.Length < 0.5) continue;
-                Ease(t.Move, TranslateTransform.XProperty, shift.X, 0);
-                Ease(t.Move, TranslateTransform.YProperty, shift.Y, 0);
+                Motion.To(t.Move, TranslateTransform.XProperty, 0, from: shift.X);
+                Motion.To(t.Move, TranslateTransform.YProperty, 0, from: shift.Y);
             }
         }
         var slot = SlotOf(dragging);
@@ -1412,11 +1434,12 @@ public partial class MainWindow : Window
         dragging = null;
         Tiles.Cursor = null;
         // Settle into its new place.
-        Ease(tile.Move, TranslateTransform.XProperty, tile.Move.X, 0);
-        Ease(tile.Move, TranslateTransform.YProperty, tile.Move.Y, 0);
-        Ease(tile.Lift, ScaleTransform.ScaleXProperty, null, 1);
-        Ease(tile.Lift, ScaleTransform.ScaleYProperty, null, 1);
-        Ease(tile, OpacityProperty, null, 1);
+        Motion.To(tile.Move, TranslateTransform.XProperty, 0);
+        Motion.To(tile.Move, TranslateTransform.YProperty, 0);
+        Motion.To(tile.Lift, ScaleTransform.ScaleXProperty, 1);
+        Motion.To(tile.Lift, ScaleTransform.ScaleYProperty, 1);
+        Motion.To(tile, OpacityProperty, 1);
+        tile.Background = null;
         Optimiser.Settings.SetText(TileOrderSetting, string.Join("|", Tiles.Children.OfType<StatTile>().Select(t => t.Label)));
     }
 
@@ -1476,6 +1499,7 @@ public partial class MainWindow : Window
         if (Taskbar.GetId(new WindowInteropHelper(this).Handle) != Taskbar.AppId) Environment.Exit(3); // CI fails the run
         if (!Replays.Works()) Environment.Exit(4); // the same if replay.dll didn't get into the exe
         sample = true;
+        Motion.Force(false); // pictures of where everything ends up; Film below shows it moving
         LaptopDrawing.ShowSample();
         ShowSummary(true, true, 3);
         ShowWeek(6, 0);
@@ -1500,6 +1524,9 @@ public partial class MainWindow : Window
             await Save((string)nav.Tag);
         }
         ((RadioButton)Nav.Children[0]).IsChecked = true;
+        LaptopDrawing.TakeApart(true);
+        await Save("Home laptop taken apart");
+        LaptopDrawing.TakeApart(false);
         Home.ScrollToEnd();
         await Save("Home further down");
         Home.ScrollToHome();
@@ -1601,8 +1628,67 @@ public partial class MainWindow : Window
         await Save("Shot Trainer clips");
         ShotTrainer.ShowStatsSample();
         await Save("Shot Trainer stats");
+        await Film(System.IO.Path.Combine(folder, "motion"));
         App.Quit();
     }
+
+    // The things that move, as frames named by how many milliseconds in they are, and what the movement costs the CPU.
+    // Played at a quarter of full speed, as CI has no graphics card and can't draw every frame in time.
+    async Task Film(string folder)
+    {
+        const double Speed = 0.25;
+        async Task Scene(string name, double seconds, Action start)
+        {
+            var into = Directory.CreateDirectory(System.IO.Path.Combine(folder, name)).FullName;
+            var clock = Stopwatch.StartNew();
+            start();
+            while (clock.Elapsed.TotalSeconds * Speed < seconds)
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                var at = clock.ElapsedMilliseconds * Speed;
+                var bitmap = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(this);
+                var jpeg = new JpegBitmapEncoder { QualityLevel = 85 };
+                jpeg.Frames.Add(BitmapFrame.Create(bitmap));
+                using var file = File.Create(System.IO.Path.Combine(into, $"{at:00000}.jpg"));
+                jpeg.Save(file);
+                await Task.Delay(60);
+            }
+        }
+        var home = (RadioButton)Nav.Children[0];
+        var me = Process.GetCurrentProcess();
+        ProcessThread Drawing() { me.Refresh(); return me.Threads.Cast<ProcessThread>().First(t => t.Id == GetCurrentThreadId()); }
+        async Task<string> Cost(bool moving) // shares of one CPU core: this thread, and everything (which in CI includes doing the graphics card's work)
+        {
+            Motion.Force(moving);
+            await Task.Delay(1000);
+            var beats = Loop.Beats;
+            var (mine, used, clock) = (Drawing().TotalProcessorTime, me.TotalProcessorTime, Stopwatch.StartNew());
+            await Task.Delay(5000);
+            if (Loop.Beats == beats == moving) throw new InvalidOperationException(moving ? "Nothing moves" : "It doesn't hold still"); // fails the run
+            var perSecond = (Loop.Beats - beats) / clock.Elapsed.TotalSeconds;
+            return $"{perSecond:0} frames a second, {(Drawing().TotalProcessorTime - mine) / clock.Elapsed:P1} of {(me.TotalProcessorTime - used) / clock.Elapsed:P1}";
+        }
+        Directory.CreateDirectory(folder);
+        foreach (var page in new[] { home, LaptopNav, TrainerNav })
+        {
+            page.IsChecked = true;
+            if (page == home) Home.ScrollToHome();
+            if (page == TrainerNav) ShotTrainer.ShowPracticeSample();
+            File.AppendAllText(System.IO.Path.Combine(folder, "cpu.txt"), $"{page.Tag}: {await Cost(false)} still, {await Cost(true)} moving\n");
+        }
+        home.IsChecked = true;
+
+        Motion.Force(true, Speed);
+        await Scene("1 Home taken apart", 2.2, () => LaptopDrawing.TakeApart(true));
+        await Scene("2 Home put back", 1.6, () => LaptopDrawing.TakeApart(false));
+        await Scene("3 Optimisations opens", 1.4, () => OptimisationsNav.IsChecked = true);
+        await Scene("4 Heat opens", 1.6, () => HeatNav.IsChecked = true);
+        await Scene("5 Laptop fan curve", 1.2, () => { LaptopNav.IsChecked = true; Laptop.Scroller.ScrollToHome(); Laptop.ShowCurve(Fans.Preset("Max")); });
+        await Scene("6 Practice drill", 5.5, () => { TrainerNav.IsChecked = true; ShotTrainer.ShowPracticeSample(); ShotTrainer.PracticeScroller.ScrollToHome(); });
+    }
+
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
     void OnMinimise(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void OnMaximise(object sender, RoutedEventArgs e) =>

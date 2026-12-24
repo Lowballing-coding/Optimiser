@@ -37,14 +37,16 @@ jobs:
           -p:EnableCompressionInSingleFile=true -p:Version=1.0.${{ github.run_number }} -o out
 
       - name: Snapshot every page
-        timeout-minutes: 3
+        timeout-minutes: 6
         run: |
           $app = Start-Process out/Optimiser.exe -ArgumentList '--snapshot', "$PWD/snapshots" -Wait -PassThru
           Get-ChildItem snapshots
-          if ($app.ExitCode -ne 0 -or (Get-ChildItem snapshots/*.png).Count -ne 36) { exit 1 }
+          if (Test-Path snapshots/problem.txt) { Get-Content snapshots/problem.txt }
+          if ($app.ExitCode -ne 0 -or (Get-ChildItem snapshots/*.png).Count -ne 37) { exit 1 }
 
       # Claude can't download Actions artifacts from its sandbox, but it can fetch a git branch.
       - name: Share snapshots on the "snapshots" branch
+        if: success() || failure() # with problem.txt if it hit one
         run: |
           cd snapshots
           git init -q -b snapshots

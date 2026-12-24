@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Windows;
@@ -39,6 +41,13 @@ public partial class App : Application
     // icon goes away. Closing means nothing runs on in a bad state.
     public App() => DispatcherUnhandledException += (_, e) =>
     {
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "--snapshot") is > 0 and var i && i + 1 < args.Length) // nobody's there to press OK
+        {
+            Directory.CreateDirectory(args[i + 1]);
+            File.WriteAllText(Path.Combine(args[i + 1], "problem.txt"), e.Exception.ToString());
+            Process.GetCurrentProcess().Kill();
+        }
         MessageBox.Show(e.Exception.Message, "Optimiser hit a problem", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
         Quit();

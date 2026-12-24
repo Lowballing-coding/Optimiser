@@ -10,7 +10,9 @@ namespace Optimiser;
 public sealed class FpsChart : Canvas
 {
     const double Left = 34, Bottom = 22; // room for the FPS and time labels
-    readonly Polyline line = new() { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+    readonly Polyline line = new() { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round }, glow = new() { StrokeThickness = 7, StrokeLineJoin = PenLineJoin.Round, Opacity = 0.14 };
+    readonly Polygon area = new();
+    readonly ScaleTransform drawn = new(); // how much of the line is on show, as it's drawn from the left
     readonly Line average = new() { StrokeThickness = 1, StrokeDashArray = [4, 4] }, low = new() { StrokeThickness = 1, StrokeDashArray = [2, 3] },
         cross = new() { StrokeThickness = 1 };
     readonly Ellipse dot = new() { Width = 9, Height = 9 };
@@ -25,13 +27,15 @@ public sealed class FpsChart : Canvas
     {
         Height = 190;
         Background = Brushes.Transparent; // so the whole area takes the mouse
-        line.Stroke = dot.Fill = Paint("Accent");
+        line.Stroke = glow.Stroke = dot.Fill = Paint("Accent");
+        area.Fill = new LinearGradientBrush(Color.FromArgb(0x38, 0xFF, 0x8A, 0x1F), Color.FromArgb(0, 0xFF, 0x8A, 0x1F), 90);
+        line.Clip = glow.Clip = area.Clip = new RectangleGeometry(new(0, -10, 4000, 400)) { Transform = drawn };
         average.Stroke = cross.Stroke = Paint("Muted");
         low.Stroke = Paint("Warn");
         tip.Background = Paint("Bg");
         tip.BorderBrush = Paint("Line");
         tip.Child = tipText;
-        foreach (var e in new UIElement[] { average, low, line, cross, dot, tip }) Children.Add(e);
+        foreach (var e in new UIElement[] { area, average, low, glow, line, cross, dot, tip }) Children.Add(e);
         Hide();
         SizeChanged += (_, _) => Draw();
         MouseMove += (_, e) => Hover((e.GetPosition(this).X - Left) / (ActualWidth - Left));
@@ -40,8 +44,10 @@ public sealed class FpsChart : Canvas
 
     public void Show(FpsSession? s)
     {
+        var another = s?.Start != session?.Start; // not each second of the same one
         session = s;
         Draw();
+        if (another && ActualWidth > 0) Motion.To(drawn, ScaleTransform.ScaleXProperty, 1, 1100, 0, ease: Motion.InOut, rest: 1);
     }
 
     void Draw()
@@ -49,7 +55,7 @@ public sealed class FpsChart : Canvas
         foreach (var e in grid) Children.Remove(e);
         grid.Clear();
         average.Visibility = low.Visibility = Visibility.Collapsed;
-        if (session is not { Chart.Length: > 1 } s || ActualWidth <= Left) { line.Points = []; return; }
+        if (session is not { Chart.Length: > 1 } s || ActualWidth <= Left) { line.Points = glow.Points = area.Points = []; return; }
 
         var max = Math.Max(s.Chart.Max(), 60);
         var gap = new[] { 30, 60, 120, 250, 500, 1000, 2500, 5000 }.FirstOrDefault(g => max * 1.1 / g <= 5, 10_000); // at most 6 lines
@@ -65,7 +71,8 @@ public sealed class FpsChart : Canvas
         SetLeft(end, ActualWidth - end.DesiredSize.Width);
         Add(end);
 
-        line.Points = new PointCollection(s.Chart.Select((v, i) => new Point(X(i), Y(v))));
+        line.Points = glow.Points = new PointCollection(s.Chart.Select((v, i) => new Point(X(i), Y(v))));
+        area.Points = [new(Left, Y(0)), .. line.Points, new(ActualWidth, Y(0))];
         // The average's label sits above its line and the low's below, so they can't overlap however close they are.
         Mark(average, "Average", s.Average, above: true);
         Mark(low, "1% low", s.Low1, above: false);

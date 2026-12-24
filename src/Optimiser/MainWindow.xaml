@@ -31,9 +31,14 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="0,1,1,0" Padding="22,16,18,16">
-              <ContentPresenter />
-            </Border>
+            <Grid>
+              <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="0,1,1,0" Padding="22,16,18,16">
+                <ContentPresenter />
+              </Border>
+              <Border x:Name="Sweep" Height="2" VerticalAlignment="Top" Background="{StaticResource Text}">
+                <Border.RenderTransform><ScaleTransform ScaleX="0" /></Border.RenderTransform>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Box" Property="Background" Value="#14FFFFFF" />
@@ -165,6 +170,8 @@
       <RowDefinition />
     </Grid.RowDefinitions>
 
+    <local:Backdrop x:Name="Board" Grid.Column="1" Grid.RowSpan="2" />
+
     <Border Grid.RowSpan="2" Background="{StaticResource Rail}">
       <DockPanel Margin="12,14">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="34" Margin="9,0,0,20">
@@ -209,6 +216,21 @@
                  Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
                  ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
     </DockPanel>
+
+    <!-- A light running along under the title bar while something's being changed -->
+    <Border x:Name="Working" Grid.Column="1" Height="2" VerticalAlignment="Bottom" Visibility="Collapsed" ClipToBounds="True" IsHitTestVisible="False">
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+            <LinearGradientBrush.RelativeTransform><TranslateTransform x:Name="WorkingLight" X="-1" /></LinearGradientBrush.RelativeTransform>
+            <GradientStop Color="#00FF8A1F" Offset="0.3" />
+            <GradientStop Color="#FFFF8A1F" Offset="0.68" />
+            <GradientStop Color="#FFFFE2C4" Offset="0.7" />
+            <GradientStop Color="#00FF8A1F" Offset="0.71" />
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+    </Border>
 
     <Grid x:Name="Pages" Grid.Row="1" Grid.Column="1">
 
@@ -309,7 +331,9 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <DockPanel Margin="0,0,0,10">
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="12,0,0,0" />
+                          <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" Text="{Binding Score}" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="8,0,0,0" />
+                          <ProgressBar DockPanel.Dock="Right" Style="{StaticResource Bar}" Height="4" Width="64" Margin="16,0,0,0" Value="{Binding Percent, Mode=OneWay}"
+                                       Visibility="{Binding Scored, Converter={StaticResource Vis}}" AutomationProperties.Name="{Binding Item.Name}" />
                           <TextBlock DockPanel.Dock="Left" Width="130" Text="{Binding Item.Name}" FontWeight="SemiBold" />
                           <TextBlock Text="{Binding Item.Detail}" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" />
                         </DockPanel>
@@ -899,6 +923,9 @@
             </DockPanel>
           </Border>
           <ItemsControl x:Name="ProfileSettings" ItemTemplate="{StaticResource RowCard}" />
+
+          <TextBlock Text="Look" Style="{StaticResource GroupTitle}" />
+          <ItemsControl x:Name="LookSettings" ItemTemplate="{StaticResource RowCard}" />
 
           <TextBlock Text="Network check" Style="{StaticResource GroupTitle}" />
           <Border Style="{StaticResource Panel}" Padding="0,16">

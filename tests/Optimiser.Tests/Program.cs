@@ -1375,6 +1375,14 @@ Check(Report.Lines(DateTime.Now, [], [], [], [], [])[0].StartsWith("Nothing"), "
 Check(OverlayKey.Name((OverlayKey.Ctrl | OverlayKey.Shift, 0x4F)) == "Ctrl+Shift+O" && OverlayKey.Name((OverlayKey.Alt, 0x31)) == "Alt+1"
       && OverlayKey.Name((0, 0x79)) == "F10", "overlay key names");
 
+// Animations: only while the window's in front, with no game on, the charger in and someone there.
+Check(Motion.Runs(true, true, false, false, 5) && !Motion.Runs(false, true, false, false, 5) && !Motion.Runs(true, false, false, false, 5)
+      && !Motion.Runs(true, true, true, false, 5) && !Motion.Runs(true, true, false, true, 5) && !Motion.Runs(true, true, false, false, 60),
+      "nothing keeps moving behind a game, on battery, in the background or once you've gone");
+Check(Cutaway.Lifted(90, 0) is var flat && (flat.Transform(new System.Windows.Point(10, 400)) - new System.Windows.Point(10, 400)).Length < 1e-6
+      && Cutaway.Lifted(90, 1).Transform(new System.Windows.Point(350, 250)).Y < Cutaway.Lifted(0, 1).Transform(new System.Windows.Point(350, 250)).Y - 60,
+      "the laptop's layers line up when it's together and lift when it's apart");
+
 Directory.Delete(temp, true);
 Registry.CurrentUser.DeleteSubKeyTree(sub);
 Console.WriteLine("All checks passed");

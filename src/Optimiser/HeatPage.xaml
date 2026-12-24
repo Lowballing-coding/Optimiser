@@ -12,7 +12,25 @@
         <Border Style="{StaticResource Panel}">
           <StackPanel>
             <TextBlock Text="Right now" Style="{StaticResource PanelTitle}" />
-            <UniformGrid x:Name="Readings" Columns="4" />
+            <WrapPanel x:Name="Readings" />
+            <!-- The last three minutes, from 40 to 100 °C -->
+            <Grid x:Name="Trace" Height="150" Margin="0,14,0,10" Visibility="Collapsed" AutomationProperties.Name="CPU and GPU temperature over the last three minutes">
+              <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+              <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="52,0,0,0" />
+              <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="52,0,0,0" />
+              <Border Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,1" Margin="52,0,0,0" />
+              <TextBlock Text="100 °C" Style="{StaticResource MutedText}" FontSize="12" Margin="0,-8,0,0" />
+              <TextBlock Grid.Row="1" Text="80 °C" Style="{StaticResource MutedText}" FontSize="12" Margin="0,-8,0,0" />
+              <TextBlock Grid.Row="2" Text="60 °C" Style="{StaticResource MutedText}" FontSize="12" Margin="0,-8,0,0" />
+              <Grid x:Name="Lines" Grid.RowSpan="3" Margin="52,0,0,0" />
+            </Grid>
+            <StackPanel x:Name="Keys" Orientation="Horizontal" Margin="52,0,0,6" Visibility="Collapsed">
+              <Border Width="14" Height="3" Background="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,7,0" />
+              <TextBlock Text="CPU" FontSize="13" />
+              <Border Width="14" Height="3" Background="{StaticResource Cool}" VerticalAlignment="Center" Margin="22,0,7,0" />
+              <TextBlock Text="GPU" FontSize="13" />
+              <TextBlock Text="over the last three minutes" Style="{StaticResource MutedText}" FontSize="13" Margin="22,0,0,0" />
+            </StackPanel>
             <TextBlock x:Name="NoReadings" Style="{StaticResource MutedText}" FontSize="13" Visibility="Collapsed" TextWrapping="Wrap" />
             <TextBlock x:Name="FanNote" Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720"
                        HorizontalAlignment="Left" Margin="0,8,0,0" />
