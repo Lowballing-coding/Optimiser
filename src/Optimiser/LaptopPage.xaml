@@ -12,15 +12,18 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
-              <DockPanel>
-                <Border x:Name="Bar" DockPanel.Dock="Top" Height="3" />
-                <StackPanel Margin="20,11,12,15">
-                  <ContentPresenter TextElement.FontSize="15.5" TextElement.FontWeight="SemiBold" />
-                  <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,0" />
-                </StackPanel>
-              </DockPanel>
-            </Border>
+            <Grid>
+              <Border x:Name="Thumb" Background="{StaticResource Surface}" BorderBrush="{StaticResource Accent}" BorderThickness="0,3,0,0" Visibility="Hidden" />
+              <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+                <DockPanel>
+                  <Border x:Name="Bar" DockPanel.Dock="Top" Height="3" />
+                  <StackPanel Margin="20,11,12,15">
+                    <ContentPresenter TextElement.FontSize="15.5" TextElement.FontWeight="SemiBold" />
+                    <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,0" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Box" Property="Background" Value="#14FFFFFF" />
@@ -29,8 +32,8 @@
                 <Setter TargetName="Bar" Property="Background" Value="{StaticResource Edge}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Surface}" />
-                <Setter TargetName="Bar" Property="Background" Value="{StaticResource Accent}" />
+                <Setter TargetName="Thumb" Property="Visibility" Value="Visible" />
+                <Setter Property="Panel.ZIndex" Value="-1" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>

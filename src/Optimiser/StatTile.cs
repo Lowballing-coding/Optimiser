@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
 
 namespace Optimiser;
 
@@ -12,10 +11,8 @@ public sealed class StatTile : Border
     readonly TextBlock value = new() { Style = (Style)Application.Current.FindResource("Figure") };
     readonly TextBlock unit = new() { FontSize = 13, Margin = new Thickness(8, 0, 0, 5), VerticalAlignment = VerticalAlignment.Bottom };
     readonly TextBlock warning = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    readonly ColumnDefinition filled = new(), empty = new();
-    readonly Grid meter;
-    readonly Polyline? trend;
-    readonly Queue<double> history = new();
+    readonly ProgressBar meter;
+    readonly LiveLine? trend;
 
     public string Label { get; }
 
@@ -33,15 +30,12 @@ public sealed class StatTile : Border
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = new TransformGroup { Children = { Lift, Move } };
         Style = (Style)Application.Current.FindResource("Panel");
-        Background = (Brush)Application.Current.FindResource("Bg"); // hides the tiles it's dragged over
         Margin = new Thickness(0, 0, 28, 0);
         unit.Foreground = (Brush)Application.Current.FindResource("Muted");
         warning.Foreground = (Brush)Application.Current.FindResource("Warn");
 
-        meter = new Grid { Height = 4, Margin = new Thickness(0, 12, 0, 0), ColumnDefinitions = { filled, empty } };
-        meter.Children.Add(new Border { Background = (Brush)Application.Current.FindResource("Line"), CornerRadius = new CornerRadius(2) });
-        Grid.SetColumnSpan(meter.Children[0], 2);
-        meter.Children.Add(new Border { Background = (Brush)Application.Current.FindResource("Accent"), CornerRadius = new CornerRadius(2) });
+        meter = new ProgressBar { Style = (Style)Application.Current.FindResource("Bar"), Height = 4, Margin = new Thickness(0, 12, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(meter, label);
 
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = label, Foreground = unit.Foreground, FontSize = 13 });
@@ -49,10 +43,8 @@ public sealed class StatTile : Border
         panel.Children.Add(meter);
         if (showTrend)
         {
-            trend = new Polyline { Stroke = (Brush)Application.Current.FindResource("Accent"), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
-            var canvas = new Canvas { Height = 36, Margin = new Thickness(0, 14, 0, 0), ClipToBounds = true, Children = { trend } };
-            canvas.SizeChanged += (_, _) => DrawTrend();
-            panel.Children.Add(canvas);
+            trend = new LiveLine("Accent", Seconds, every: 1) { Height = 40, Margin = new Thickness(0, 12, 0, 0) };
+            panel.Children.Add(trend);
         }
         panel.Children.Add(warning);
         Child = panel;
@@ -62,28 +54,14 @@ public sealed class StatTile : Border
     // fraction fills the meter (0..1); trendValue (0..100) is added to the line once per call.
     public void Show(string number, string unitText, double? fraction, string? warn = null, double? trendValue = null)
     {
-        value.Text = number;
+        // A plain number rolls to the next one. "–" or "On battery" is just shown.
+        if (double.TryParse(number, out var n)) Motion.Count(value, n, number.Contains('.') ? "{0:0.0}" : "{0:0}", 500);
+        else value.Text = number;
         unit.Text = unitText;
         meter.Visibility = fraction == null ? Visibility.Hidden : Visibility.Visible;
-        var f = Math.Clamp(fraction ?? 0, 0, 1);
-        filled.Width = new GridLength(f, GridUnitType.Star);
-        empty.Width = new GridLength(1 - f, GridUnitType.Star);
+        Motion.To(meter, ProgressBar.ValueProperty, 100 * Math.Clamp(fraction ?? 0, 0, 1), 500, fps: 60);
         warning.Text = warn ?? "";
         warning.Visibility = warn == null ? Visibility.Collapsed : Visibility.Visible;
-        if (trend != null && trendValue is { } t)
-        {
-            history.Enqueue(Math.Clamp(t, 0, 100));
-            if (history.Count > Seconds) history.Dequeue();
-            DrawTrend();
-        }
-    }
-
-    void DrawTrend()
-    {
-        if (trend?.Parent is not Canvas canvas || canvas.ActualWidth == 0) return;
-        var step = canvas.ActualWidth / (Seconds - 1);
-        var start = Seconds - history.Count; // newest sample sits at the right edge
-        trend.Points = new PointCollection(history.Select((v, i) =>
-            new Point((start + i) * step, 1 + (canvas.Height - 2) * (1 - v / 100))));
+        if (trendValue is { } t) trend?.Add(t / 100);
     }
 }

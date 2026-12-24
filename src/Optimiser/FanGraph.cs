@@ -11,12 +11,13 @@ namespace Optimiser;
 public sealed class FanGraph : Canvas
 {
     const double Left0 = 44, Right0 = 14, Top0 = 14, Bottom0 = 30, Knob = 16, Coldest = 45, Hottest = 90;
-    readonly (Polyline Line, List<Slider> Points, int[] Temps)[] fans; // CPU, then GPU
+    readonly (Polyline Line, Polygon Area, Ellipse Now, List<Slider> Points, int[] Temps)[] fans; // CPU, then GPU
     readonly List<UIElement> grid = [];
     readonly Line now = new() { StrokeThickness = 1, StrokeDashArray = [3, 4] };
     readonly TextBlock nowText = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold };
-    FanCurve curve = Fans.Msis;
+    FanCurve curve = Fans.Msis, from = Fans.Msis; // from: where it's moving over from
     double? cpu;
+    FanCurve shown = Fans.Msis; // what's drawn, on the way or there
     bool showing;
 
     public event Action<FanCurve>? Dragged;
@@ -27,15 +28,20 @@ public sealed class FanGraph : Canvas
         now.Stroke = nowText.Foreground = Paint("Text");
         fans = [Fan("CPU fan", "Accent", Fans.Temps.Cpu, Fans.Msis.Cpu[5], (i, v) => curve with { Cpu = Fans.Drag(curve.Cpu, i, v) }),
                 Fan("GPU fan", "Cool", Fans.Temps.Gpu, Fans.Msis.Gpu[5], (i, v) => curve with { Gpu = Fans.Drag(curve.Gpu, i, v) })];
+        foreach (var (_, area, _, _, _) in fans) Children.Add(area);
         Children.Add(now);
         Children.Add(nowText);
-        foreach (var (line, _, _) in fans) Children.Add(line);
-        foreach (var (_, points, _) in fans) foreach (var p in points) Children.Add(p); // every knob above both lines
+        foreach (var (line, _, dot, _, _) in fans)
+        {
+            Children.Add(line);
+            Children.Add(dot);
+        }
+        foreach (var (_, _, _, points, _) in fans) foreach (var p in points) Children.Add(p); // every knob above both lines
         SizeChanged += (_, _) => Draw();
     }
 
     // A slider for each temperature after 0 °C, where the fans are always off.
-    (Polyline, List<Slider>, int[]) Fan(string name, string colour, int[] temps, int lowestAtTop, Func<int, int, FanCurve> drag)
+    (Polyline, Polygon, Ellipse, List<Slider>, int[]) Fan(string name, string colour, int[] temps, int lowestAtTop, Func<int, int, FanCurve> drag)
     {
         var points = new List<Slider>();
         for (var i = 1; i < temps.Length; i++)
@@ -55,14 +61,39 @@ public sealed class FanGraph : Canvas
             };
             points.Add(slider);
         }
-        return (new Polyline { Stroke = Paint(colour), StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false }, points, temps);
+        var paint = ((SolidColorBrush)Paint(colour)).Color;
+        return (new Polyline { Stroke = Paint(colour), StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false },
+            new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(0x2E, paint.R, paint.G, paint.B), Color.FromArgb(0, paint.R, paint.G, paint.B), 90), IsHitTestVisible = false },
+            new Ellipse { Width = 9, Height = 9, Fill = Paint("Text"), Stroke = Paint(colour), StrokeThickness = 2, IsHitTestVisible = false }, points, temps);
     }
 
     public void Show(FanCurve c)
     {
-        curve = c;
+        from = curve = c;
+        Put(c);
+    }
+
+    // The same, but the points travel to their new places.
+    public void Glide(FanCurve c)
+    {
+        (from, curve) = (shown, c);
+        Motion.To(this, AlongProperty, 1, 450, 0, fps: 60);
+        Put(Motion.On ? from : c);
+    }
+
+    static readonly DependencyProperty AlongProperty = DependencyProperty.Register("Along", typeof(double), typeof(FanGraph), new PropertyMetadata(1.0, (d, e) => ((FanGraph)d).Between((double)e.NewValue)));
+
+    void Between(double along)
+    {
+        int[] Part(int[] a, int[] b) => [.. a.Zip(b, (x, y) => (int)Math.Round(x + (y - x) * along))];
+        Put(new(Part(from.Cpu, curve.Cpu), Part(from.Gpu, curve.Gpu)));
+    }
+
+    void Put(FanCurve c)
+    {
+        shown = c;
         showing = true;
-        foreach (var ((_, points, _), speeds) in fans.Zip([c.Cpu, c.Gpu]))
+        foreach (var ((_, _, _, points, _), speeds) in fans.Zip([c.Cpu, c.Gpu]))
             for (var i = 0; i < points.Count; i++) points[i].Value = speeds[i + 1];
         showing = false;
         DrawLines();
@@ -86,7 +117,7 @@ public sealed class FanGraph : Canvas
         }
         for (var temp = 50; temp <= Hottest; temp += 10) Add(Label($"{temp} °C", 60, TextAlignment.Center), X(temp) - 30 - (temp == Hottest ? 16 : 0), Y(0) + 9);
         Add(Label("MSI's lowest", 90, TextAlignment.Center), (X(Fans.Temps.Cpu[5]) + X(Hottest)) / 2 - 45, Y(12));
-        foreach (var (_, points, temps) in fans)
+        foreach (var (_, _, _, points, temps) in fans)
             for (var i = 0; i < points.Count; i++)
             {
                 points[i].Height = Y(0) - Y(100) + Knob; // so the knob's middle sits on the speed
@@ -98,8 +129,18 @@ public sealed class FanGraph : Canvas
 
     void DrawLines()
     {
-        foreach (var ((line, _, temps), s) in fans.Zip([curve.Cpu, curve.Gpu]))
+        foreach (var ((line, area, dot, _, temps), s) in fans.Zip([shown.Cpu, shown.Gpu]))
+        {
             line.Points = [new(X(Coldest), Y(s[1] * Coldest / temps[1])), .. Enumerable.Range(1, 5).Select(i => new Point(X(temps[i]), Y(s[i]))), new(X(Hottest), Y(s[5]))];
+            area.Points = [new(X(Coldest), Y(0)), .. line.Points, new(X(Hottest), Y(0))];
+            // Where the curve is at the CPU's temperature now. The GPU's fan goes by the GPU, so it has no dot.
+            dot.Visibility = cpu != null && temps == Fans.Temps.Cpu ? Visibility.Visible : Visibility.Collapsed;
+            if (dot.Visibility != Visibility.Visible) continue;
+            var x = Math.Clamp(X(cpu!.Value), X(Coldest), X(Hottest));
+            var (a, b) = line.Points.Zip(line.Points.Skip(1)).First(p => x <= p.Second.X);
+            SetLeft(dot, x - 4.5);
+            SetTop(dot, a.Y + (b.Y - a.Y) * (x - a.X) / Math.Max(b.X - a.X, 0.1) - 4.5);
+        }
         now.Visibility = nowText.Visibility = cpu != null ? Visibility.Visible : Visibility.Collapsed;
         if (cpu is not { } t) return;
         (now.X1, now.X2, now.Y1, now.Y2) = (X(t), X(t), Y(100), Y(0));

@@ -35,7 +35,7 @@ public partial class RgbPage : UserControl
     ];
     static readonly Brush RainbowBrush = Frozen(new LinearGradientBrush(
         new GradientStopCollection(Enumerable.Range(0, 7).Select(i => new GradientStop(Rgb.RainbowAt(i * 10000 / 6), i / 6.0))), 45));
-    public static readonly Brush SweepBrush = Frozen(new LinearGradientBrush(
+    public static readonly LinearGradientBrush SweepBrush = Frozen(new LinearGradientBrush(
         new GradientStopCollection(Enumerable.Range(0, 7).Select(i => new GradientStop(Rgb.SweepAt(0, i / 6.0), i / 6.0))), 0));
     readonly Button custom;
     List<RgbApp>? apps; // null until the page is first opened
@@ -121,7 +121,7 @@ public partial class RgbPage : UserControl
 
     Brush Paint(string name) => (Brush)FindResource(name);
 
-    static Brush Frozen(Brush brush)
+    static T Frozen<T>(T brush) where T : Brush
     {
         brush.Freeze();
         return brush;

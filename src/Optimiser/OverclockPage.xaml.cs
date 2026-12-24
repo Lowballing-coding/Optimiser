@@ -8,10 +8,13 @@ namespace Optimiser;
 public partial class OverclockPage : UserControl
 {
     bool sample;
+    readonly Gauge temp = new("Temperature", "{0:0}°", 124, at => Gauge.Heat(at * 100)), speed = new("Core clock", "{0:N0}", 124, _ => (Brush)Application.Current.FindResource("Cool"), "MHz") { Margin = new(12, 0, 0, 0) };
 
     public OverclockPage()
     {
         InitializeComponent();
+        Dials.Children.Add(temp);
+        Dials.Children.Add(speed);
         IsVisibleChanged += (_, _) => { if (IsVisible && !sample) Show(); };
     }
 
@@ -22,7 +25,8 @@ public partial class OverclockPage : UserControl
         Keep.IsChecked = Settings.Get(Overclock.KeepSetting, false);
         if (Overclock.Running) return; // the test's progress is on screen
         using var gpu = NvGpu.Open(out var why);
-        Testing.Visibility = StopButton.Visibility = Visibility.Collapsed;
+        Testing.Visibility = StopButton.Visibility = Dials.Visibility = Visibility.Collapsed;
+        Chip.Show(gpu != null && gpu.Offsets != (0, 0) ? 1 : 0, testing: false);
         if (gpu == null)
         {
             (State.Text, StateDot.Fill) = (why!, Paint("Muted"));
@@ -64,7 +68,7 @@ public partial class OverclockPage : UserControl
         StopButton.IsEnabled = true;
         Result.Visibility = Visibility.Collapsed;
         (State.Text, StateDot.Fill) = ("Testing. Your games and other GPU apps will be slow until it finishes.", Paint("Warn"));
-        (Stage.Text, Live.Text, Bar.Value) = ("Starting the test…", "", 0);
+        (Stage.Text, Bar.Value) = ("Starting the test…", 0);
         string result;
         try
         {
@@ -77,10 +81,13 @@ public partial class OverclockPage : UserControl
 
     void ShowProgress(TuneProgress p)
     {
-        if (!Overclock.Running) return; // a late report after the test ended
+        if (!Overclock.Running && !sample) return; // a late report after the test ended
         Stage.Text = p.Stage;
-        Live.Text = string.Join("   ", new[] { p.Temp is { } t ? $"{t} °C" : null, p.Clock is { } c ? $"{c:N0} MHz" : null }.OfType<string>());
-        Bar.Value = p.Fraction * 100;
+        Motion.To(Bar, System.Windows.Controls.Primitives.RangeBase.ValueProperty, p.Fraction * 100, 900, fps: 30);
+        Chip.Show(p.Fraction, testing: true);
+        Dials.Visibility = Visibility.Visible;
+        if (p.Temp is { } t) temp.Show(t, t / 100.0);
+        if (p.Clock is { } c) speed.Show(c, c / 2400.0); // about the top of what these laptop GPUs reach
     }
 
     void ShowResult(string text) => (Result.Text, Result.Visibility) = (text, Visibility.Visible);
@@ -115,7 +122,7 @@ public partial class OverclockPage : UserControl
         ShowCpu("12th Gen Intel(R) Core(TM) i7-12700H");
         (State.Text, StateDot.Fill) = ("Testing. Your games and other GPU apps will be slow until it finishes.", Paint("Warn"));
         Controls.Visibility = Testing.Visibility = StopButton.Visibility = Visibility.Visible;
-        (Stage.Text, Live.Text, Bar.Value) = ("Testing the memory at +300 MHz", "74 °C   1,785 MHz", 55);
+        ShowProgress(new("Testing the memory at +300 MHz", 0.55, (120, 300), 74, 1785));
         TuneButton.IsEnabled = CoolButton.IsEnabled = StockButton.IsEnabled = false;
     }
 }

@@ -41,7 +41,7 @@ public partial class LaptopPage : UserControl
         };
     }
 
-    void ShowCurve(FanCurve c) => Graph.Show(curve = c);
+    public void ShowCurve(FanCurve c) => Graph.Glide(curve = c);
 
     async void Read()
     {
@@ -63,12 +63,11 @@ public partial class LaptopPage : UserControl
         foreach (RadioButton pick in ChargePicker.Children) pick.IsChecked = (string)pick.Tag == $"{charge}";
         Graph.Cpu = cpu;
         (CpuFan.Rpm, GpuFan.Rpm) = fans is [var a, var b] ? (a, b) : (0, 0);
-        (CpuRpm.Text, GpuRpm.Text) = fans is [var x, var y] ? (Speed(x), Speed(y)) : ("–", "–");
+        foreach (var (text, n) in new[] { (CpuRpm, 0), (GpuRpm, 1) })
+            if (fans is { Length: 2 } && fans[n] > 0) Motion.Count(text, fans[n], "{0:N0} RPM"); else text.Text = fans is { Length: 2 } ? "Stopped" : "–";
         CpuHeat.Text = cpu is { } c ? $"CPU at {c} °C" : "";
         GpuHeat.Text = gpu is > 0 and var g ? $"GPU at {g} °C" : gpu == 0 ? "GPU asleep" : "";
     }
-
-    static string Speed(int rpm) => rpm == 0 ? "Stopped" : $"{rpm:N0} RPM";
 
     // Changes something on the laptop, then shows what the laptop says, not what was asked for.
     async void Change(Action change)
@@ -83,6 +82,7 @@ public partial class LaptopPage : UserControl
     void OnMode(object sender, RoutedEventArgs e)
     {
         var mode = (LaptopMode)Modes.Children.IndexOf((UIElement)sender);
+        Motion.Board?.Pulse((RadioButton)sender);
         Change(() => Fans.UseMode(mode));
     }
 

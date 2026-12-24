@@ -30,6 +30,7 @@ public class LightsPreview : FrameworkElement
     {
         timer.Tick += (_, _) => { if (Window.GetWindow(this)?.WindowState != WindowState.Minimized) InvalidateVisual(); };
         IsVisibleChanged += (_, _) => Animate();
+        Motion.LiveChanged += Animate;
     }
 
     public void Show(Color? c)
@@ -40,7 +41,7 @@ public class LightsPreview : FrameworkElement
     }
 
     // Only redraws while there's movement and someone can see it.
-    void Animate() => timer.IsEnabled = IsVisible && colour is { A: 0 };
+    void Animate() => timer.IsEnabled = IsVisible && Motion.Live && colour is { A: 0 };
 
     protected override Size MeasureOverride(Size room)
     {
@@ -54,6 +55,11 @@ public class LightsPreview : FrameworkElement
         // GG can only take one colour, so the sweep changes the laptop in step while GG has it.
         var inStep = Rgb.Last.Results.TryGetValue(Rgb.SteelSeriesGG, out var why) && why == null && !SteelSeries.Sweeping;
         d.PushTransform(new ScaleTransform(ActualWidth / Picture.Width, ActualWidth / Picture.Width));
+        if (colour != null)
+        {
+            Glow(d, new(0, 0, 1075, 690), x => At(now, x, inStep));
+            Glow(d, new(1130, 150, 934, 406), x => At(now, x, false));
+        }
         Keyboard(d, new(0, 0, 1075, 462), Laptop, x => At(now, x, inStep));
         d.DrawRoundedRectangle(Case, null, new(0, 507, 1075, 183), 18, 18);
         for (var zone = 0; zone < 35; zone++)
@@ -66,6 +72,16 @@ public class LightsPreview : FrameworkElement
     {
         var c = colour == Rgb.Sweep && !inStep ? Rgb.SweepAt(now, x) : colour is { A: 0 } ? Rgb.RainbowAt(now) : colour ?? Unlit;
         return c == Colors.Black ? Unlit : c;
+    }
+
+    // Light spilling out from under it, a little more with each step in.
+    static void Glow(DrawingContext d, Rect at, Func<double, Color> colour)
+    {
+        var across = new LinearGradientBrush(new GradientStopCollection(Enumerable.Range(0, 9).Select(i => new GradientStop(colour(i / 8.0), i / 8.0))), 0);
+        across.Freeze();
+        d.PushOpacity(0.055);
+        for (var spill = 54; spill > 0; spill -= 9) d.DrawRoundedRectangle(across, null, Rect.Inflate(at, spill, spill), 18 + spill, 18 + spill);
+        d.Pop();
     }
 
     static void Keyboard(DrawingContext d, Rect at, double[][] rows, Func<double, Color> colour)

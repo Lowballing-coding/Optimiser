@@ -548,5 +548,6 @@ public record ShotStat(string Shot, int Tries, int Made)
 {
     public bool Weakest { get; init; }
     public double Rate => Tries == 0 ? 0 : (double)Made / Tries;
+    public double Percent => 100 * Rate;
     public string Info => Tries == 0 ? "Not tried yet" : $"{Made} of {Tries}   {Rate:P0}";
 }

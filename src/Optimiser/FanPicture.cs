@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
 namespace Optimiser;
 
@@ -9,41 +8,17 @@ public sealed class FanPicture : FrameworkElement
 {
     const int Blades = 31;
     static readonly Brush Case = Frozen("#15171A"), Blade = Frozen("#767E86"), Rim = Frozen("#4A5057");
-    readonly RotateTransform turn = new();
-    int rpm, turning; // what the fan does, and the speed the picture turns at now
+    readonly Loop spin;
 
     public FanPicture()
     {
         RenderTransformOrigin = new(0.5, 0.5);
+        var turn = new RotateTransform();
         RenderTransform = turn;
-        IsVisibleChanged += (_, _) => Turn();
-        Loaded += (_, _) =>
-        {
-            if (Window.GetWindow(this) is not { } window) return;
-            window.Activated += (_, _) => Turn();
-            window.Deactivated += (_, _) => Turn();
-        };
+        spin = new(this, turn, RotateTransform.AngleProperty, 360);
     }
 
-    public int Rpm { set { rpm = value; Turn(); } }
-
-    // Still while it's hidden or another window is in front, so it never costs a game anything.
-    void Turn()
-    {
-        var want = IsVisible && SystemParameters.ClientAreaAnimation && Window.GetWindow(this)?.IsActive == true ? rpm : 0;
-        if (want == turning || want > 0 && turning > 0 && Math.Abs(want - turning) < turning * 0.05) return;
-        turning = want;
-        var from = turn.Angle % 360;
-        if (want == 0)
-        {
-            turn.BeginAnimation(RotateTransform.AngleProperty, null);
-            turn.Angle = from;
-            return;
-        }
-        var spin = new DoubleAnimation(from, from + 360, TimeSpan.FromSeconds(Math.Clamp(6000.0 / want, 0.8, 8))) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(spin, 30);
-        turn.BeginAnimation(RotateTransform.AngleProperty, spin);
-    }
+    public int Rpm { set => spin.Seconds = value == 0 ? 0 : Math.Clamp(6000.0 / value, 0.8, 8); }
 
     protected override void OnRender(DrawingContext dc)
     {

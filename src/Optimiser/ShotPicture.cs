@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace Optimiser;
 
 // A shot's setup on half a pitch, seen from behind Peter's (blue) car: where he starts, the ball and its path, and
-// Necto. Field units as RLBot's: blue defends -y, so the half with the action is drawn, its goal at the top when he
+// Necto. The ball plays along its path when the mouse comes over it. Field units as RLBot's: blue defends -y, so the half with the action is drawn, its goal at the top when he
 // attacks. The ball's path is lifted by its height over a faint ground shadow, so lobs and aerials read as arcs.
 public sealed class ShotPicture : FrameworkElement
 {
@@ -15,7 +15,14 @@ public sealed class ShotPicture : FrameworkElement
     ShotInfo? shot;
     BitmapImage? image;
 
-    public ShotPicture() => Height = 150; // about half a pitch's shape at a card's width
+    static readonly DependencyProperty PlayedProperty = DependencyProperty.Register("Played", typeof(double), typeof(ShotPicture),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender)); // how far along its path the ball is, 0 to 1
+
+    public ShotPicture()
+    {
+        Height = 150; // about half a pitch's shape at a card's width
+        MouseEnter += (_, _) => { if (shot?.Path.Count > 1 && image == null) Motion.To(this, PlayedProperty, 1, 1500, 0, ease: Motion.InOut, fps: 60, rest: 0); };
+    }
 
     public ShotInfo? Shot
     {
@@ -77,8 +84,15 @@ public sealed class ShotPicture : FrameworkElement
             if (s.Car != null) Car(dc, At(s.Car[0], s.Car[1]), s.Car.Length > 2 ? s.Car[2] : Math.PI / 2, Blue);
             if (s.Ball != null)
             {
-                dc.DrawEllipse(Frozen(new SolidColorBrush(Color.FromArgb(90, 0, 0, 0))), null, At(s.Ball[0], s.Ball[1]), 5, 2.5);
-                dc.DrawEllipse(Paint("Text"), new Pen(Paint("Bg"), 1.5), At(s.Ball[0], s.Ball[1], s.Ball[2]), 5.5, 5.5);
+                var ball = s.Ball;
+                if ((double)GetValue(PlayedProperty) is > 0 and var played && s.Path.Count > 1)
+                {
+                    var step = Math.Min((int)(played * (s.Path.Count - 1)), s.Path.Count - 2);
+                    var part = played * (s.Path.Count - 1) - step;
+                    ball = [.. s.Path[step].Zip(s.Path[step + 1], (a, b) => a + (b - a) * part)];
+                }
+                dc.DrawEllipse(Frozen(new SolidColorBrush(Color.FromArgb(90, 0, 0, 0))), null, At(ball[0], ball[1]), 5, 2.5);
+                dc.DrawEllipse(Paint("Text"), new Pen(Paint("Bg"), 1.5), At(ball[0], ball[1], ball[2]), 5.5, 5.5);
             }
         }
         dc.Pop();

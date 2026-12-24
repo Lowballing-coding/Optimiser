@@ -295,7 +295,7 @@ public static class Tweaks
         TurnOff = AutoStart.TurnOff,
     };
 
-    public const string GamingProfile = "Gaming profile", UpdatesGroup = "Updates";
+    public const string GamingProfile = "Gaming profile", UpdatesGroup = "Updates", LookGroup = "Look";
     public const string BackgroundName = "Run in the background and start with Windows";
 
     // The Settings page: how Optimiser itself behaves. Not part of the score. The gaming profile's mode has its own
@@ -313,6 +313,10 @@ public static class Tweaks
             "Looks for a newer Optimiser on GitHub when it starts and twice a day, and lets you know. Nothing installs "
             + "until you choose to.",
             Updates.AutoCheckSetting),
+        SettingSwitch("Animations", LookGroup,
+            "The turning fans, light on the board and pages that slide in. They already stop by themselves while a game or a test runs, on "
+            + "battery, when another window is in front, and after a minute without the mouse or keyboard.",
+            Motion.Setting),
     ];
 
     // A switch made of registry values. On = every value already matches; off = undo from the backup.

@@ -21,6 +21,16 @@ static class WorkArea
         return IntPtr.Zero; // not handled, so WPF still applies the minimum size
     }
 
+    // Rounded corners and a thin border from Windows 11, like its own windows. Windows 10 says no, which is fine.
+    public static void Round(IntPtr hwnd)
+    {
+        var (round, line) = (2, 0x00453F3A); // DWMWCP_ROUND, and the Line colour as 0x00BBGGRR
+        _ = DwmSetWindowAttribute(hwnd, 33, ref round, 4);
+        _ = DwmSetWindowAttribute(hwnd, 34, ref line, 4);
+    }
+
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] struct MINMAXINFO { public POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize; }

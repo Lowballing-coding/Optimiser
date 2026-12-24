@@ -42,8 +42,13 @@
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                    CornerRadius="8" Padding="16,14">
-              <ContentPresenter />
+                    CornerRadius="8">
+              <Grid>
+                <ContentPresenter Margin="16,14" />
+                <Border x:Name="Sweep" Height="2" Margin="12,0" VerticalAlignment="Bottom" CornerRadius="1" Background="{StaticResource Text}">
+                  <Border.RenderTransform><ScaleTransform ScaleX="0" /></Border.RenderTransform>
+                </Border>
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -108,7 +113,7 @@
                 <TextBlock x:Name="DrillAbout" Style="{StaticResource MutedText}" Margin="0,5,0,0" />
               </StackPanel>
             </DockPanel>
-            <local:PitchPicture x:Name="Pitch" MaxHeight="330" Margin="0,18" HorizontalAlignment="Left" />
+            <local:PitchPicture x:Name="Pitch" MaxHeight="380" Margin="0,18" HorizontalAlignment="Left" />
             <WrapPanel>
               <Button x:Name="SessionButton" Style="{StaticResource MainButton}" Content="Start session" MinWidth="120" Click="OnSession"
                       ToolTip="Loads each drill in the game and moves on by itself when its time is up" />
@@ -570,12 +575,17 @@
                       <ItemsControl x:Name="CoachRows">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
-                            <DockPanel Margin="0,0,0,10">
-                              <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
-                              <TextBlock DockPanel.Dock="Right" Text="Furthest behind" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,16,0"
-                                         Visibility="{Binding Weakest, Converter={StaticResource Vis}}" />
-                              <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
-                            </DockPanel>
+                            <StackPanel Margin="0,0,0,16">
+                              <DockPanel Margin="0,0,0,7">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
+                                <TextBlock DockPanel.Dock="Right" Text="Furthest behind" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,16,0"
+                                           Visibility="{Binding Weakest, Converter={StaticResource Vis}}" />
+                                <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                              </DockPanel>
+                              <!-- You over everyone else -->
+                              <ProgressBar Style="{StaticResource Bar}" Height="4" Value="{Binding MineBar, Mode=OneWay}" AutomationProperties.Name="You" />
+                              <ProgressBar Style="{StaticResource Bar}" Height="4" Margin="0,3,0,0" Foreground="{StaticResource Edge}" Value="{Binding TheirsBar, Mode=OneWay}" AutomationProperties.Name="Others" />
+                            </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
@@ -690,6 +700,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <DockPanel Margin="0,0,0,10">
+                          <ProgressBar DockPanel.Dock="Right" Style="{StaticResource Bar}" Height="4" Width="140" Margin="18,0,0,0" Value="{Binding Percent, Mode=OneWay}" AutomationProperties.Name="Made" />
                           <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" />
                           <TextBlock DockPanel.Dock="Right" Text="Weakest" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,16,0"
                                      Visibility="{Binding Weakest, Converter={StaticResource Vis}}" />
