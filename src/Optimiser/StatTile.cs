@@ -55,11 +55,11 @@ public sealed class StatTile : Border
     public void Show(string number, string unitText, double? fraction, string? warn = null, double? trendValue = null)
     {
         // A plain number rolls to the next one. "–" or "On battery" is just shown.
-        if (double.TryParse(number, out var n)) Motion.Count(value, n, number.Contains('.') ? "{0:0.0}" : "{0:0}", 500);
+        if (double.TryParse(number, out var n)) Motion.Count(value, n, number.Contains('.') ? "{0:0.0}" : "{0:0}", 300);
         else value.Text = number;
         unit.Text = unitText;
         meter.Visibility = fraction == null ? Visibility.Hidden : Visibility.Visible;
-        Motion.To(meter, ProgressBar.ValueProperty, 100 * Math.Clamp(fraction ?? 0, 0, 1), 500, fps: 60);
+        Motion.To(meter, ProgressBar.ValueProperty, 100 * Math.Clamp(fraction ?? 0, 0, 1), 300, fps: 60);
         warning.Text = warn ?? "";
         warning.Visibility = warn == null ? Visibility.Collapsed : Visibility.Visible;
         if (trendValue is { } t) trend?.Add(t / 100);

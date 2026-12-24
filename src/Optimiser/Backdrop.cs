@@ -1,75 +1,51 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace Optimiser;
 
-// The circuit board behind every page: hardly there until light falls on it. The pointer carries a soft lamp, and opening
-// a page or turning something on sends a ring of light out along the traces.
-public sealed class Backdrop : FrameworkElement
+// The circuit board behind every page: hardly there until light falls on it. Opening a page or turning something on sends
+// a ring of light out along the traces. Both the board and the light on it are pictures made once, and the ring only
+// changes which part of the lit one shows: drawing some two hundred lines again for every frame is what made it lag.
+public sealed class Backdrop : Grid
 {
-    public const double Reach = 1900;
-    public const int WaveMs = 1000;
+    const double Reach = 1900;
     static readonly Geometry traces = Traces();
-    readonly RadialGradientBrush lamp = Light(("#5AF0F1EF", 0), ("#24F0F1EF", 0.45), ("#00F0F1EF", 1)),
-        wave = Light(("#00FF8A1F", 0), ("#00FF8A1F", 0.62), ("#B0FF8A1F", 0.93), ("#FFFFE2C4", 0.98), ("#00FF8A1F", 1));
-    long moved;
+    readonly RadialGradientBrush ring = new([new(Colors.Transparent, 0.62), new(Colors.Black, 0.96), new(Colors.Transparent, 1)]) { MappingMode = BrushMappingMode.Absolute };
+    readonly Sheet lit = new("#FF9A3D", 1.6) { Opacity = 0 };
 
     public Backdrop()
     {
         IsHitTestVisible = false;
         ClipToBounds = true;
-        Loaded += (_, _) => CacheMode = new BitmapCache(VisualTreeHelper.GetDpi(this).DpiScaleX); // things moving in front of it don't have it all drawn again
-        (lamp.RadiusX, lamp.RadiusY, lamp.Opacity) = (230, 230, 0);
+        Children.Add(new Sheet("#2C3035", 1.2));
+        Children.Add(lit);
+        lit.OpacityMask = ring;
         Motion.Board = this;
     }
 
-    static readonly DependencyProperty LampXProperty = DependencyProperty.Register("LampX", typeof(double), typeof(Backdrop), new PropertyMetadata(0.0, Aim)),
-        LampYProperty = DependencyProperty.Register("LampY", typeof(double), typeof(Backdrop), new PropertyMetadata(0.0, Aim));
-
-    static void Aim(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        var b = (Backdrop)d;
-        b.lamp.Center = b.lamp.GradientOrigin = new((double)b.GetValue(LampXProperty), (double)b.GetValue(LampYProperty));
-    }
-
-    // The lamp trails the pointer a little. Null puts it out.
-    public void Lamp(Point? at)
-    {
-        if (at is not { } p || !Motion.Live)
-        {
-            if (lamp.Opacity > 0) Motion.To(lamp, Brush.OpacityProperty, 0, 400);
-            return;
-        }
-        if (Environment.TickCount64 - moved < 30) return; // a gaming mouse reports a thousand times a second
-        moved = Environment.TickCount64;
-        if (lamp.Opacity == 0) (lamp.Center, lamp.GradientOrigin) = (p, p);
-        Motion.To(this, LampXProperty, p.X, 220, fps: 60);
-        Motion.To(this, LampYProperty, p.Y, 220, fps: 60);
-        if (lamp.Opacity < 1) Motion.To(lamp, Brush.OpacityProperty, 1, 400);
-    }
-
-    public Point Middle(FrameworkElement of) => of.TranslatePoint(new(of.ActualWidth / 2, of.ActualHeight / 2), this);
-
-    public void Pulse(FrameworkElement from) => Pulse(Middle(from));
-
-    public void Pulse(Point from)
+    public void Pulse(FrameworkElement from)
     {
         if (!Motion.On || !IsVisible) return;
-        wave.Center = wave.GradientOrigin = from;
-        foreach (var radius in new[] { RadialGradientBrush.RadiusXProperty, RadialGradientBrush.RadiusYProperty })
-            Motion.To(wave, radius, Reach, WaveMs, 1, fps: 60, rest: 0);
-        Motion.To(wave, Brush.OpacityProperty, 0, WaveMs, 0.9, fps: 60, rest: 1);
+        ring.Center = ring.GradientOrigin = from.TranslatePoint(new(from.ActualWidth / 2, from.ActualHeight / 2), this);
+        Motion.To(ring, RadialGradientBrush.RadiusXProperty, Reach, 500, 1);
+        Motion.To(ring, RadialGradientBrush.RadiusYProperty, Reach, 500, 1);
+        Motion.To(lit, OpacityProperty, 0, 500, 1);
     }
 
-    protected override void OnRender(DrawingContext dc)
+    sealed class Sheet : FrameworkElement
     {
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromRgb(0x2C, 0x30, 0x35)), 1.2), traces);
-        dc.DrawGeometry(null, new Pen(lamp, 1.2), traces);
-        dc.DrawGeometry(null, new Pen(wave, 1.6), traces);
-    }
+        readonly Pen pen;
 
-    static RadialGradientBrush Light(params (string Colour, double At)[] stops) =>
-        new(new GradientStopCollection(stops.Select(s => new GradientStop((Color)ColorConverter.ConvertFromString(s.Colour), s.At)))) { MappingMode = BrushMappingMode.Absolute };
+        public Sheet(string colour, double width)
+        {
+            pen = new(new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour)), width);
+            pen.Freeze();
+            Loaded += (_, _) => CacheMode = new BitmapCache(VisualTreeHelper.GetDpi(this).DpiScaleX);
+        }
+
+        protected override void OnRender(DrawingContext dc) => dc.DrawGeometry(null, pen, traces);
+    }
 
     // Buses of parallel traces, each a start, a number of lines and its turns. The last two repeat them further out for bigger windows.
     static Geometry Traces()

@@ -150,8 +150,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         Motion.Watch(this);
         working = new(Working, WorkingLight, TranslateTransform.XProperty, 2, 1.4);
-        PreviewMouseMove += (_, e) => Board.Lamp(e.GetPosition(Board) is { X: > 0 } at ? at : null);
-        MouseLeave += (_, _) => Board.Lamp(null);
         LaptopDrawing.Open += page => NavButtons.First(b => (string)b.Tag == page).IsChecked = true;
         ((RadioButton)Nav.Children[0]).IsChecked = true;
         KeysTip.Text = $"Tip: Ctrl+1 to Ctrl+{Math.Min(9, NavButtons.Length)} jump straight to each page. "; // follows the pages
@@ -282,7 +280,7 @@ public partial class MainWindow : Window
 
     void ShowHealth(List<HealthItem> items)
     {
-        Motion.Count(HealthScore, Health.Score(items), "{0:0} of 100", 900);
+        Motion.Count(HealthScore, Health.Score(items), "{0:0} of 100", 400);
         HealthNote.Text = items.MaxBy(i => i.Max - i.Points) is { } worst && worst.Points < worst.Max ? $"Look at: {worst.Name}" : "Nothing to fix";
         HealthList.ItemsSource = items.Select(i => new HealthRow(i)).ToList();
     }
@@ -423,7 +421,7 @@ public partial class MainWindow : Window
         var scored = rows.Where(r => r.Item.CountsToScore).ToList();
         var score = scored.Count == 0 ? 100 : 100 * scored.Count(r => r.On) / scored.Count;
         var left = scored.Where(r => !r.On).ToList();
-        Motion.Count(ScoreText, score, "{0:0}% optimised", 900);
+        Motion.Count(ScoreText, score, "{0:0}% optimised", 400);
         ShowSummary();
 
         var notices = new List<string>();
@@ -540,7 +538,7 @@ public partial class MainWindow : Window
         var ok = true;
         try
         {
-            await Task.WhenAll(Task.Run(action), Task.Delay(Motion.On ? 280 : 0)); // a switch finishes its slide before Refresh replaces it
+            await Task.WhenAll(Task.Run(action), Task.Delay(Motion.On ? 150 : 0)); // a switch finishes its slide before Refresh replaces it
             StatusText.Text = done;
             if (firstChange && App.Backup.Snapshot().Count > 0 && App.Backup.RestorePointError is { } error)
                 StatusText.Text += $" No restore point was made ({error}), but the original settings are saved on the Backups page.";
@@ -590,7 +588,7 @@ public partial class MainWindow : Window
         {
             Board.Pulse(ApplyAllButton);
             foreach (var row in Recommended.Items) // one after another, then Refresh shows what really took
-                if (((Row)row).IsSwitch && Find<CheckBox>(Recommended.ItemContainerGenerator.ContainerFromItem(row)) is { } box) { box.IsChecked = true; await Task.Delay(110); }
+                if (((Row)row).IsSwitch && Find<CheckBox>(Recommended.ItemContainerGenerator.ContainerFromItem(row)) is { } box) { box.IsChecked = true; await Task.Delay(50); }
         }
         await FlipAll(todo, true, $"Applying {todo.Count} optimisations…", $"Applied {todo.Count} optimisations.");
     }
@@ -670,10 +668,7 @@ public partial class MainWindow : Window
         foreach (FrameworkElement p in Pages.Children)
         {
             p.Visibility = p.Name == page ? Visibility.Visible : Visibility.Collapsed;
-            if (p.Name != page || !IsLoaded) continue;
-            var from = Board.Middle((RadioButton)sender);
-            Board.Pulse(from);
-            Motion.Reveal(p, Board.TranslatePoint(from, Pages));
+            if (p.Name == page && IsLoaded) Dispatcher.InvokeAsync(() => Board.Pulse((RadioButton)sender), DispatcherPriority.Loaded); // once the page is up, or its first frames are lost
         }
         if (page == "Home" && IsLoaded && App.Hardware != null) ShowSummary(); // the mode may have changed on the Laptop page
         if (page == "Games" && !sample) _ = ShowGameExtras();
@@ -1679,6 +1674,33 @@ public partial class MainWindow : Window
         }
         home.IsChecked = true;
 
+        // How well it keeps up at full speed: the frames drawn after each press, or while the pointer goes round, and the longest wait for one.
+        async Task Smooth(string name, double seconds, Action start, Action<double>? each = null)
+        {
+            Motion.Force(true);
+            await Task.Delay(1500);
+            var frames = new List<double>();
+            var (used, clock) = (me.TotalProcessorTime, Stopwatch.StartNew());
+            void OnFrame(object? sender, EventArgs e) { frames.Add(clock.Elapsed.TotalMilliseconds); each?.Invoke(clock.Elapsed.TotalSeconds); }
+            CompositionTarget.Rendering += OnFrame;
+            start();
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            CompositionTarget.Rendering -= OnFrame;
+            me.Refresh();
+            File.AppendAllText(System.IO.Path.Combine(folder, "smooth.txt"), $"{name}: {frames.Count / seconds:0} frames a second, longest wait "
+                + $"{frames.Zip(frames.Skip(1), (a, b) => b - a).DefaultIfEmpty(-1).Max():0} ms, first after {frames.FirstOrDefault(-1):0} ms, {(me.TotalProcessorTime - used) / clock.Elapsed:P0} of a core\n");
+        }
+        await Smooth("Home, nothing touched", 3, () => { });
+        await Smooth("Home, pointer moving", 3, () => { }, s =>
+        {
+            var at = PointToScreen(new(ActualWidth * (0.5 + 0.25 * Math.Cos(s * 4)), ActualHeight * (0.4 + 0.25 * Math.Sin(s * 4))));
+            SetCursorPos((int)at.X, (int)at.Y);
+        });
+        SetCursorPos(0, 0);
+        await Smooth("Take it apart", 1.5, () => LaptopDrawing.TakeApart(true));
+        await Smooth("Put it back", 1.5, () => LaptopDrawing.TakeApart(false));
+        foreach (var page in NavButtons.Append(home)) await Smooth($"Open {page.Tag}", 1.2, () => page.IsChecked = true);
+
         Motion.Force(true, Speed);
         await Scene("1 Home taken apart", 2.2, () => LaptopDrawing.TakeApart(true));
         await Scene("2 Home put back", 1.6, () => LaptopDrawing.TakeApart(false));
@@ -1689,6 +1711,7 @@ public partial class MainWindow : Window
     }
 
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 
     void OnMinimise(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void OnMaximise(object sender, RoutedEventArgs e) =>

@@ -77,7 +77,7 @@ public sealed class FanGraph : Canvas
     public void Glide(FanCurve c)
     {
         (from, curve) = (shown, c);
-        Motion.To(this, AlongProperty, 1, 450, 0, fps: 60);
+        Motion.To(this, AlongProperty, 1, 220, 0, fps: 60);
         Put(Motion.On ? from : c);
     }
 
