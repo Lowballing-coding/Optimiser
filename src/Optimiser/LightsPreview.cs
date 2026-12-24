@@ -52,25 +52,23 @@ public class LightsPreview : FrameworkElement
     protected override void OnRender(DrawingContext d)
     {
         var now = Rgb.Now;
-        // GG can only take one colour, so the sweep changes the laptop in step while GG has it.
-        var inStep = Rgb.Last.Results.TryGetValue(Rgb.SteelSeriesGG, out var why) && why == null && !SteelSeries.Sweeping;
         d.PushTransform(new ScaleTransform(ActualWidth / Picture.Width, ActualWidth / Picture.Width));
         if (colour != null)
         {
-            Glow(d, new(0, 0, 1075, 690), x => At(now, x, inStep));
-            Glow(d, new(1130, 150, 934, 406), x => At(now, x, false));
+            Glow(d, new(0, 0, 1075, 690), x => At(now, x));
+            Glow(d, new(1130, 150, 934, 406), x => At(now, x));
         }
-        Keyboard(d, new(0, 0, 1075, 462), Laptop, x => At(now, x, inStep));
+        Keyboard(d, new(0, 0, 1075, 462), Laptop, x => At(now, x));
         d.DrawRoundedRectangle(Case, null, new(0, 507, 1075, 183), 18, 18);
         for (var zone = 0; zone < 35; zone++)
-            d.DrawRectangle(Paint(At(now, zone / 34.0, inStep)), null, new(20 + zone * 1035 / 35.0, 527, 1035 / 35.0 + 1, 143));
-        Keyboard(d, new(1130, 150, 934, 406), Redragon, x => At(now, x, false));
+            d.DrawRectangle(Paint(At(now, zone / 34.0)), null, new(20 + zone * 1035 / 35.0, 527, 1035 / 35.0 + 1, 143));
+        Keyboard(d, new(1130, 150, 934, 406), Redragon, x => At(now, x));
         d.Pop();
     }
 
-    Color At(long now, double x, bool inStep)
+    Color At(long now, double x)
     {
-        var c = colour == Rgb.Sweep && !inStep ? Rgb.SweepAt(now, x) : colour is { A: 0 } ? Rgb.RainbowAt(now) : colour ?? Unlit;
+        var c = colour == Rgb.Sweep ? Rgb.SweepAt(now, x) : colour is { A: 0 } ? Rgb.RainbowAt(now) : colour ?? Unlit;
         return c == Colors.Black ? Unlit : c;
     }
 

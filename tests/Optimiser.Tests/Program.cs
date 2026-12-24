@@ -457,6 +457,11 @@ Check(Refused(1, 0x0B) && Refused(1, 0x0C) && Refused(14, 4) && Refused(3, 0) &&
       && Refused(8, 1) && Refused(510, 1) && !MsiLights.Safe(new byte[525]) && !MsiLights.Safe(new byte[65])
       && !MsiLights.Safe([0, 0x09, .. new byte[63]]) && !MsiLights.Safe([.. sweep[0][..^1], 0]) && !MsiLights.Safe([0, 0x0B, .. sweep[0][2..]]) && !MsiLights.Safe(new byte[64]),
       "never lets an effect, an empty table, a save or a message of another size reach the laptop's lights");
+var ggSweep = SteelSeries.SweepFrame(x => Rgb.SweepAt(0, x));
+Check(ggSweep["bitmap"] is int[][] { Length: 132 } picture && picture[0].SequenceEqual([255, 0, 0]) && picture[22].SequenceEqual(picture[0]) && !picture[11].SequenceEqual(picture[0])
+      && SteelSeries.Handlers(true).Skip(1).All(h => ggSweep.ContainsKey(h["context-frame-key"]))
+      && SteelSeries.Handlers(true)[^1]["context-frame-key"] == "place23" && SteelSeries.Handlers(false).All(h => h["context-frame-key"] == "colour"),
+      "GG's sweep gives every column of keys and every zone of the light bar its own colour");
 Check(new[] { "SteelSeriesGG", "SteelSeriesEngine", "steelseriesprism", "LEDKeeper2" }.All(SteelSeries.Drives) && !SteelSeries.Drives("Optimiser"),
       "leaves the laptop's lights to GG or Mystic Light while either is running");
 
