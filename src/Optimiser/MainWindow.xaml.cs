@@ -1665,7 +1665,7 @@ public partial class MainWindow : Window
             var beats = Loop.Beats;
             var (mine, used, clock) = (Drawing().TotalProcessorTime, me.TotalProcessorTime, Stopwatch.StartNew());
             await Task.Delay(5000);
-            if (Loop.Beats == beats == moving) Environment.Exit(5); // CI fails the run: it should be moving, or it shouldn't
+            if (Loop.Beats == beats == moving) throw new InvalidOperationException(moving ? "Nothing moves" : "It doesn't hold still"); // fails the run
             var perSecond = (Loop.Beats - beats) / clock.Elapsed.TotalSeconds;
             return $"{perSecond:0} frames a second, {(Drawing().TotalProcessorTime - mine) / clock.Elapsed:P1} of {(me.TotalProcessorTime - used) / clock.Elapsed:P1}";
         }
