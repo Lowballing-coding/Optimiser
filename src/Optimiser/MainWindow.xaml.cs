@@ -150,8 +150,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         Motion.Watch(this);
         working = new(Working, WorkingLight, TranslateTransform.XProperty, 2, 1.4);
-        PreviewMouseMove += (_, e) => Board.Lamp(e.GetPosition(Board) is { X: > 0 } at ? at : null);
-        MouseLeave += (_, _) => Board.Lamp(null);
         LaptopDrawing.Open += page => NavButtons.First(b => (string)b.Tag == page).IsChecked = true;
         ((RadioButton)Nav.Children[0]).IsChecked = true;
         KeysTip.Text = $"Tip: Ctrl+1 to Ctrl+{Math.Min(9, NavButtons.Length)} jump straight to each page. "; // follows the pages
@@ -282,7 +280,7 @@ public partial class MainWindow : Window
 
     void ShowHealth(List<HealthItem> items)
     {
-        Motion.Count(HealthScore, Health.Score(items), "{0:0} of 100", 900);
+        Motion.Count(HealthScore, Health.Score(items), "{0:0} of 100", 400);
         HealthNote.Text = items.MaxBy(i => i.Max - i.Points) is { } worst && worst.Points < worst.Max ? $"Look at: {worst.Name}" : "Nothing to fix";
         HealthList.ItemsSource = items.Select(i => new HealthRow(i)).ToList();
     }
@@ -423,7 +421,7 @@ public partial class MainWindow : Window
         var scored = rows.Where(r => r.Item.CountsToScore).ToList();
         var score = scored.Count == 0 ? 100 : 100 * scored.Count(r => r.On) / scored.Count;
         var left = scored.Where(r => !r.On).ToList();
-        Motion.Count(ScoreText, score, "{0:0}% optimised", 900);
+        Motion.Count(ScoreText, score, "{0:0}% optimised", 400);
         ShowSummary();
 
         var notices = new List<string>();
@@ -540,7 +538,7 @@ public partial class MainWindow : Window
         var ok = true;
         try
         {
-            await Task.WhenAll(Task.Run(action), Task.Delay(Motion.On ? 280 : 0)); // a switch finishes its slide before Refresh replaces it
+            await Task.WhenAll(Task.Run(action), Task.Delay(Motion.On ? 150 : 0)); // a switch finishes its slide before Refresh replaces it
             StatusText.Text = done;
             if (firstChange && App.Backup.Snapshot().Count > 0 && App.Backup.RestorePointError is { } error)
                 StatusText.Text += $" No restore point was made ({error}), but the original settings are saved on the Backups page.";
@@ -590,7 +588,7 @@ public partial class MainWindow : Window
         {
             Board.Pulse(ApplyAllButton);
             foreach (var row in Recommended.Items) // one after another, then Refresh shows what really took
-                if (((Row)row).IsSwitch && Find<CheckBox>(Recommended.ItemContainerGenerator.ContainerFromItem(row)) is { } box) { box.IsChecked = true; await Task.Delay(110); }
+                if (((Row)row).IsSwitch && Find<CheckBox>(Recommended.ItemContainerGenerator.ContainerFromItem(row)) is { } box) { box.IsChecked = true; await Task.Delay(50); }
         }
         await FlipAll(todo, true, $"Applying {todo.Count} optimisations…", $"Applied {todo.Count} optimisations.");
     }
@@ -670,10 +668,7 @@ public partial class MainWindow : Window
         foreach (FrameworkElement p in Pages.Children)
         {
             p.Visibility = p.Name == page ? Visibility.Visible : Visibility.Collapsed;
-            if (p.Name != page || !IsLoaded) continue;
-            var from = Board.Middle((RadioButton)sender);
-            Board.Pulse(from);
-            Motion.Reveal(p, Board.TranslatePoint(from, Pages));
+            if (p.Name == page && IsLoaded) Dispatcher.InvokeAsync(() => Board.Pulse((RadioButton)sender), DispatcherPriority.Loaded); // once the page is up, or its first frames are lost
         }
         if (page == "Home" && IsLoaded && App.Hardware != null) ShowSummary(); // the mode may have changed on the Laptop page
         if (page == "Games" && !sample) _ = ShowGameExtras();

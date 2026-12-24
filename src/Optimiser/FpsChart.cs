@@ -47,7 +47,7 @@ public sealed class FpsChart : Canvas
         var another = s?.Start != session?.Start; // not each second of the same one
         session = s;
         Draw();
-        if (another && ActualWidth > 0) Motion.To(drawn, ScaleTransform.ScaleXProperty, 1, 1100, 0, ease: Motion.InOut, rest: 1);
+        if (another && ActualWidth > 0) Motion.To(drawn, ScaleTransform.ScaleXProperty, 1, 450, 0, ease: Motion.InOut, rest: 1);
     }
 
     void Draw()

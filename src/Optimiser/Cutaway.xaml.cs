@@ -52,8 +52,8 @@ public partial class Cutaway : UserControl
             built = true;
             if (!Motion.On) return;
             // Each layer fades in from the case up, then they come together.
-            for (var i = 0; i < layers.Length; i++) Motion.To(layers[i].Part, OpacityProperty, 1, 260, 0, i * 70);
-            Motion.To(this, ApartProperty, 0, 1300, 1, 1000, Motion.InOut);
+            for (var i = 0; i < layers.Length; i++) Motion.To(layers[i].Part, OpacityProperty, 1, 150, 0, i * 25);
+            Motion.To(this, ApartProperty, 0, 600, 1, 300);
         };
         timer.Tick += (_, _) => Read();
         IsVisibleChanged += (_, _) =>
@@ -75,9 +75,7 @@ public partial class Cutaway : UserControl
         var (size, tilt) = (1 - 0.32 * apart, 1 - (0.46 + 0.08 * lookY) * apart);
         var m = new Matrix(size * cos, size * tilt * sin, -size * sin, size * tilt * cos, 0, 0);
         var middle = m.Transform(new Vector(350, 250));
-        // Straight on, the higher parts still lean a little with the pointer, for some depth.
-        var lean = (1 - apart) * lift * 0.025;
-        m.Translate(350 - middle.X - 92 * apart + lookX * lean, 250 - middle.Y + (74 - lift) * apart + lookY * lean);
+        m.Translate(350 - middle.X - 92 * apart, 250 - middle.Y + (74 - lift) * apart);
         return m;
     }
 
@@ -113,13 +111,13 @@ public partial class Cutaway : UserControl
     public void TakeApart(bool apart)
     {
         ApartButton.Content = apart ? "Put it back together" : "Take it apart";
-        Motion.To(this, ApartProperty, apart ? 1 : 0, 1100, ease: Motion.InOut);
+        Motion.To(this, ApartProperty, apart ? 1 : 0, 500);
     }
 
     long looked;
     void OnLook(object sender, MouseEventArgs e)
     {
-        if (!Motion.Live || Environment.TickCount64 - looked < 30) return;
+        if (!Motion.Live || (double)GetValue(ApartProperty) < 1 || Environment.TickCount64 - looked < 30) return;
         looked = Environment.TickCount64;
         var p = e.GetPosition(Drawing);
         Look(p.X / 350 - 1, p.Y / 250 - 1);
@@ -129,8 +127,8 @@ public partial class Cutaway : UserControl
 
     void Look(double x, double y)
     {
-        Motion.To(this, LookXProperty, Math.Clamp(x, -1, 1), 380, fps: 60);
-        Motion.To(this, LookYProperty, Math.Clamp(y, -1, 1), 380, fps: 60);
+        Motion.To(this, LookXProperty, Math.Clamp(x, -1, 1), 120);
+        Motion.To(this, LookYProperty, Math.Clamp(y, -1, 1), 120);
     }
 
     void OnPart(object sender, MouseButtonEventArgs e) => Open?.Invoke((string)((FrameworkElement)sender).Tag);

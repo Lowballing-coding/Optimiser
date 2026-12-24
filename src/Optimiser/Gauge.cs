@@ -31,16 +31,16 @@ public sealed class Gauge : Grid
 
     public void Show(double value, double share)
     {
-        Motion.Count(number, value, format, 700);
+        Motion.Count(number, value, format, 350);
         AutomationProperties.SetName(number, $"{name}: {string.Format(format, value)}");
-        Motion.To(dial, Dial.ShareProperty, Math.Clamp(share, 0, 1), 700, fps: 60);
+        Motion.To(dial, Dial.ShareProperty, Math.Clamp(share, 0, 1), 350, fps: 60);
     }
 
     public void Say(string text)
     {
         number.Text = text;
         AutomationProperties.SetName(number, $"{name}: {text}");
-        Motion.To(dial, Dial.ShareProperty, 0, 700, fps: 60);
+        Motion.To(dial, Dial.ShareProperty, 0, 350, fps: 60);
     }
 
     // Blue while it's cool, orange once it's warm, red from 85 °C, where the laptop starts slowing itself down.

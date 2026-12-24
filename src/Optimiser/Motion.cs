@@ -70,7 +70,7 @@ public static class Motion
     }
 
     // Eases a value to where it's going, or puts it straight there when animations are off. Some things go back to `rest` after.
-    public static void To(DependencyObject what, DependencyProperty property, double to, int ms = 240, double? from = null, int delay = 0,
+    public static void To(DependencyObject what, DependencyProperty property, double to, int ms = 150, double? from = null, int delay = 0,
         IEasingFunction? ease = null, int fps = 120, double? rest = null, Action? done = null)
     {
         var target = (IAnimatable)what;
@@ -97,7 +97,7 @@ public static class Motion
     static readonly DependencyProperty FormatProperty = DependencyProperty.RegisterAttached("Format", typeof(string), typeof(Motion), new PropertyMetadata("{0:0}"));
 
     // Rolls a number up or down to a new one, the way a meter would.
-    public static void Count(TextBlock text, double to, string format, int ms = 600)
+    public static void Count(TextBlock text, double to, string format, int ms = 300)
     {
         text.SetValue(FormatProperty, format);
         To(text, NumberProperty, to, ms, fps: 60);
@@ -105,17 +105,6 @@ public static class Motion
     }
 
     static string Say(string format, double value) => string.Format(CultureInfo.CurrentCulture, format, value);
-
-    // The page appears behind the wave of light the board sends out from the same place.
-    public static void Reveal(UIElement page, Point from)
-    {
-        if (!On) return;
-        var mask = new RadialGradientBrush([new(Colors.Black, 0), new(Colors.Black, 0.8), new(Colors.Transparent, 1)])
-            { MappingMode = BrushMappingMode.Absolute, Center = from, GradientOrigin = from };
-        page.OpacityMask = mask;
-        To(mask, RadialGradientBrush.RadiusXProperty, Backdrop.Reach, Backdrop.WaveMs, 1, fps: 60, done: () => { if (page.OpacityMask == mask) page.OpacityMask = null; });
-        To(mask, RadialGradientBrush.RadiusYProperty, Backdrop.Reach, Backdrop.WaveMs, 1, fps: 60);
-    }
 
     static RadioButton? left; // the one just let go of, as WPF unpicks it right before picking the next
 
@@ -129,10 +118,10 @@ public static class Motion
         var from = before.TranslatePoint(new(), now);
         var (move, size) = (new TranslateTransform(), new ScaleTransform());
         thumb.RenderTransform = new TransformGroup { Children = { size, move } };
-        To(move, TranslateTransform.XProperty, 0, 320, from.X);
-        To(move, TranslateTransform.YProperty, 0, 320, from.Y);
-        To(size, ScaleTransform.ScaleXProperty, 1, 320, before.ActualWidth / now.ActualWidth);
-        To(size, ScaleTransform.ScaleYProperty, 1, 320, before.ActualHeight / now.ActualHeight);
+        To(move, TranslateTransform.XProperty, 0, 160, from.X);
+        To(move, TranslateTransform.YProperty, 0, 160, from.Y);
+        To(size, ScaleTransform.ScaleXProperty, 1, 160, before.ActualWidth / now.ActualWidth);
+        To(size, ScaleTransform.ScaleYProperty, 1, 160, before.ActualHeight / now.ActualHeight);
     }
 
     // A switch's knob slides across, and one you turn on yourself sends a pulse out over the board.
@@ -143,8 +132,8 @@ public static class Motion
         var on = box.IsChecked == true;
         var move = new TranslateTransform();
         knob.RenderTransform = move;
-        To(move, TranslateTransform.XProperty, 0, 260, on ? -18 : 18);
-        To(fill, UIElement.OpacityProperty, on ? 1 : 0, 260, on ? 0 : 1, done: () => fill.ClearValue(UIElement.OpacityProperty)); // back to its style's own
+        To(move, TranslateTransform.XProperty, 0, 140, on ? -18 : 18);
+        To(fill, UIElement.OpacityProperty, on ? 1 : 0, 140, on ? 0 : 1, done: () => fill.ClearValue(UIElement.OpacityProperty)); // back to its style's own
         if (on && (box.IsMouseOver || box.IsKeyboardFocused)) Board?.Pulse(box);
     }
 
@@ -153,7 +142,7 @@ public static class Motion
     {
         if (button.Template?.FindName("Sweep", button) is not FrameworkElement line) return;
         if (line.RenderTransform is not ScaleTransform { IsFrozen: false } size) line.RenderTransform = size = new ScaleTransform(0, 1);
-        To(size, ScaleTransform.ScaleXProperty, to, 260);
+        To(size, ScaleTransform.ScaleXProperty, to, 140);
     }
 
     static void Press(Button button, double to)
@@ -164,8 +153,8 @@ public static class Motion
             if (to == 1) return;
             (box.RenderTransform, box.RenderTransformOrigin) = (size = new ScaleTransform(), new(0.5, 0.5));
         }
-        To(size, ScaleTransform.ScaleXProperty, to, 130);
-        To(size, ScaleTransform.ScaleYProperty, to, 130);
+        To(size, ScaleTransform.ScaleXProperty, to, 80);
+        To(size, ScaleTransform.ScaleYProperty, to, 80);
     }
 
     static double Idle()
@@ -186,7 +175,7 @@ public static class Motion
 }
 
 // One thing that keeps moving while Motion.Live and it's on screen: `by` every Seconds, carrying on from where it stopped.
-// They all step together on one clock, so however many are going the window is drawn 30 times a second, not 30 for each.
+// They all step together on one clock, so however many are going the window is drawn 60 times a second, not 60 for each.
 public sealed class Loop
 {
     static readonly HashSet<Loop> going = [];
@@ -222,7 +211,7 @@ public sealed class Loop
         else if (going.Add(this)) last = Stopwatch.GetTimestamp();
         if (before == 0 == (going.Count == 0)) return; // still going, or still not
         var beat = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(beat, 30);
+        Timeline.SetDesiredFrameRate(beat, 60);
         heart.BeginAnimation(BeatProperty, going.Count > 0 ? beat : null);
     }
 
