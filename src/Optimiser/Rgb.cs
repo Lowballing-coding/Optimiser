@@ -28,8 +28,8 @@ public static class Rgb
     public const string ColourSetting = "RgbColour"; // "#RRGGBB", "rainbow" or "sweep" while Optimiser is showing a colour
     public static readonly Color Rainbow = Color.FromArgb(0, 0, 0, 0); // not a colour: picks the rainbow
     public static readonly Color Sweep = Color.FromArgb(0, 0, 0, 1);   // nor this: the rainbow moving left to right
-    public static readonly Lighting SteelSeriesGG = new SteelSeries(), LogitechGHub = new Logitech(), RedragonBoard = new Redragon();
-    public static readonly Lighting[] Lightings = [SteelSeriesGG, LogitechGHub, RedragonBoard];
+    public static readonly Lighting SteelSeriesGG = new SteelSeries(), RedragonBoard = new Redragon();
+    public static readonly Lighting[] Lightings = [SteelSeriesGG, RedragonBoard];
 
     // Start menu name, the name to show when it isn't in the Start menu, how Optimiser sets its colour, and a tip.
     const string NoWayIn = "This app doesn't let other programs set its colours, so the button opens it to change them there.";
@@ -38,9 +38,7 @@ public static class Rgb
         ("^SteelSeries (GG|Engine)", "SteelSeries GG", SteelSeriesGG,
             "Lights MSI laptop keyboards and light bars and SteelSeries gear through GameSense. If nothing changes, check "
             + "Optimiser is switched on under Engine, Apps in GG."),
-        ("^(Logitech )?G ?HUB", "Logitech G HUB", LogitechGHub,
-            "Lights Logitech G gear. If nothing changes, turn on \"Allow games & applications to control my lighting\" in "
-            + "G HUB's settings."),
+        ("^(Logitech )?G ?HUB", "Logitech G HUB", null, NoWayIn),
         ("^Wootility", "Wootility", null, NoWayIn),
         ("Redragon|OemDrv", "Redragon K530 Pro", RedragonBoard,
             "Lights the keyboard itself, so its own app can stay closed. It has to be on its cable: the wireless dongle doesn't "
@@ -237,7 +235,7 @@ public abstract class Lighting
 {
     public abstract string? Missing { get; } // why Optimiser can't reach the app, or null when it can
     public abstract void Show(Color c);
-    public virtual void Sweep(long ms) => Show(Rgb.RainbowAt(ms)); // apps that take one colour go round the rainbow instead
+    public abstract void Sweep(long ms);
     public abstract void Release();
 }
 
@@ -375,74 +373,6 @@ public class SteelSeries : Lighting
         }
         catch { return null; }
     }
-}
-
-// Logitech's LED SDK, the DLL G HUB installs for games to light its devices. Loaded into Optimiser, so G HUB puts its
-// own lighting back by itself when Optimiser closes.
-public class Logitech : Lighting
-{
-    const string Lib = "GHubLedSdk"; // stands for G HUB's file, found by Dll()
-    const int AllDevices = 7;          // LOGI_DEVICETYPE_ALL: single-colour, RGB and per-key RGB
-    static readonly string ProgramFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-    bool started;
-
-    // Never falls back to Windows' usual search for Lib, which looks next to Optimiser.exe first.
-    static Logitech() => NativeLibrary.SetDllImportResolver(typeof(Logitech).Assembly, (name, _, _) =>
-        name != Lib ? IntPtr.Zero : NativeLibrary.Load(Dll() ?? throw new DllNotFoundException("G HUB's lighting add-on for games wasn't found.")));
-
-    public override string? Missing => Dll() != null ? null : "G HUB's lighting add-on for games wasn't found.";
-
-    public override void Show(Color c)
-    {
-        if (!started)
-        {
-            bool ok;
-            try { ok = LogiLedInitWithName("Optimiser"); }
-            catch (EntryPointNotFoundException) { ok = LogiLedInit(); } // older SDKs
-            if (!ok) throw new InvalidOperationException("It isn't running.");
-            started = true;
-            LogiLedSetTargetDevice(AllDevices);
-        }
-        if (!LogiLedSetLighting(Percent(c.R), Percent(c.G), Percent(c.B)))
-        {
-            Release(); // start over next time, in case G HUB restarted
-            throw new InvalidOperationException("It didn't take the colour.");
-        }
-    }
-
-    public override void Release()
-    {
-        if (started) LogiLedShutdown();
-        started = false;
-    }
-
-    static int Percent(byte value) => (value * 100 + 127) / 255;
-
-    // G HUB registers the SDK under this class ID for games to find. Only HKLM and only a file in Program Files are
-    // trusted: both need admin rights to change, so nothing else can get its own DLL loaded into this admin app.
-    static string? Dll()
-    {
-        var registered = Reg.Read(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{a6519e67-7632-4375-afdf-caa889744403}\ServerBinary", "") as string;
-        var gHub = Path.Combine(ProgramFiles, "LGHUB");
-        return new[] { registered, Path.Combine(gHub, @"sdks\sdk_legacy_led_x64.dll"), Path.Combine(gHub, "sdk_legacy_led_x64.dll") }
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => Path.GetFullPath(Environment.ExpandEnvironmentVariables(p!.Trim().Trim('"'))))
-            .FirstOrDefault(p => InProgramFiles(p) && File.Exists(p));
-    }
-
-    public static bool InProgramFiles(string path) =>
-        Path.GetFullPath(path).StartsWith(ProgramFiles.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
-
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)]
-    static extern bool LogiLedInit();
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)]
-    static extern bool LogiLedInitWithName([MarshalAs(UnmanagedType.LPStr)] string name);
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)]
-    static extern bool LogiLedSetTargetDevice(int targetDevice);
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)]
-    static extern bool LogiLedSetLighting(int redPercentage, int greenPercentage, int bluePercentage);
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    static extern void LogiLedShutdown();
 }
 
 // A Redragon K530 Pro on its cable, lit directly. The only message ever sent is 0x08, one frame of colours the keyboard

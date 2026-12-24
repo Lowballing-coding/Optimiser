@@ -178,7 +178,7 @@ public partial class RgbPage : UserControl
         Preview.Visibility = DirectPanel.Visibility = Visibility.Visible;
         Show(Rgb.Sweep, new(Rgb.Sweep, new Dictionary<Lighting, string?>
         {
-            [Rgb.SteelSeriesGG] = null, [Rgb.LogitechGHub] = "It isn't running, or didn't answer.",
+            [Rgb.SteelSeriesGG] = null,
             [Rgb.RedragonBoard] = null,
         }));
     }
