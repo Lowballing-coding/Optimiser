@@ -1679,6 +1679,33 @@ public partial class MainWindow : Window
         }
         home.IsChecked = true;
 
+        // How well it keeps up at full speed: the frames drawn after each press, or while the pointer goes round, and the longest wait for one.
+        async Task Smooth(string name, double seconds, Action start, Action<double>? each = null)
+        {
+            Motion.Force(true);
+            await Task.Delay(1500);
+            var frames = new List<double>();
+            var (used, clock) = (me.TotalProcessorTime, Stopwatch.StartNew());
+            void OnFrame(object? sender, EventArgs e) { frames.Add(clock.Elapsed.TotalMilliseconds); each?.Invoke(clock.Elapsed.TotalSeconds); }
+            CompositionTarget.Rendering += OnFrame;
+            start();
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            CompositionTarget.Rendering -= OnFrame;
+            me.Refresh();
+            File.AppendAllText(System.IO.Path.Combine(folder, "smooth.txt"), $"{name}: {frames.Count / seconds:0} frames a second, longest wait "
+                + $"{frames.Zip(frames.Skip(1), (a, b) => b - a).DefaultIfEmpty(-1).Max():0} ms, first after {frames.FirstOrDefault(-1):0} ms, {(me.TotalProcessorTime - used) / clock.Elapsed:P0} of a core\n");
+        }
+        await Smooth("Home, nothing touched", 3, () => { });
+        await Smooth("Home, pointer moving", 3, () => { }, s =>
+        {
+            var at = PointToScreen(new(ActualWidth * (0.5 + 0.25 * Math.Cos(s * 4)), ActualHeight * (0.4 + 0.25 * Math.Sin(s * 4))));
+            SetCursorPos((int)at.X, (int)at.Y);
+        });
+        SetCursorPos(0, 0);
+        await Smooth("Take it apart", 1.5, () => LaptopDrawing.TakeApart(true));
+        await Smooth("Put it back", 1.5, () => LaptopDrawing.TakeApart(false));
+        foreach (var page in NavButtons.Append(home)) await Smooth($"Open {page.Tag}", 1.2, () => page.IsChecked = true);
+
         Motion.Force(true, Speed);
         await Scene("1 Home taken apart", 2.2, () => LaptopDrawing.TakeApart(true));
         await Scene("2 Home put back", 1.6, () => LaptopDrawing.TakeApart(false));
@@ -1689,6 +1716,7 @@ public partial class MainWindow : Window
     }
 
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 
     void OnMinimise(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void OnMaximise(object sender, RoutedEventArgs e) =>
