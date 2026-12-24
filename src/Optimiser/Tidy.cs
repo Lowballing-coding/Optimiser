@@ -16,7 +16,7 @@ public static class Health
 
     // The facts are passed in, so the scoring can be checked without this PC's numbers.
     public static List<HealthItem> Items(double? hottest, DateTime? driver, int startupApps, double freeGb, double totalGb, int? updates, bool restart, DateTime now,
-        string? installed = null, string? latest = null, int ramSticks = 0, int ramSlots = 0)
+        string? installed = null, string? latest = null, int ramSticks = 0, int ramSlots = 0, bool? memoryIntegrity = null)
     {
         var items = new List<HealthItem>();
         if (hottest is { } t)
@@ -49,6 +49,11 @@ public static class Health
         if (updates != null || restart)
             items.Add(new("Windows updates", restart ? 5 : updates == 0 ? 15 : 5, 15,
                 restart ? "Updates are waiting for a restart." : updates == 0 ? "Up to date." : $"{updates} waiting to install in Settings > Windows Update."));
+        // Only shown, with no points either way: it's a safety feature, and the FPS it costs is small.
+        if (memoryIntegrity is { } on)
+            items.Add(new("Memory Integrity", 0, 0, on
+                ? "On. It stops bad drivers getting into Windows, for about 2% of your FPS in tests. Best left on."
+                : "Off. It's a Windows safety feature that costs about 2% of your FPS in tests: Windows Security > Device security > Core isolation."));
         return items;
     }
 
@@ -61,9 +66,21 @@ public static class Health
         using (var k = Reg.Open(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")) restart = k != null;
         return Items(Heat.Hottest(), App.Hardware?.NvidiaDriverDate, startups, drive.AvailableFreeSpace / 1e9, drive.TotalSize / 1e9,
             PendingUpdates(), restart, DateTime.Now, App.Hardware?.NvidiaDriverVersion, NvidiaDrivers.Latest,
-            App.Hardware?.RamSticks ?? 0, App.Hardware?.RamSlots ?? 0);
+            App.Hardware?.RamSticks ?? 0, App.Hardware?.RamSlots ?? 0, MemoryIntegrity());
     }
 
+    // Whether it's really running, not just switched on. Null if Windows won't say.
+    static bool? MemoryIntegrity()
+    {
+        try
+        {
+            using var search = new System.Management.ManagementObjectSearcher(@"root\Microsoft\Windows\DeviceGuard", "SELECT SecurityServicesRunning FROM Win32_DeviceGuard");
+            foreach (var found in search.Get())
+                using (found) return found["SecurityServicesRunning"] is uint[] running && running.Contains(2u);
+        }
+        catch { }
+        return null;
+    }
 
     // From Windows Update's last check, without going online. Null if Windows Update won't say.
     static int? PendingUpdates()
@@ -94,15 +111,18 @@ public static class Cleanup
     static string LocalLow => Path.Combine(Path.GetDirectoryName(Local)!, "LocalLow");
     static string Drive => Path.GetPathRoot(Environment.SystemDirectory)!;
 
+    public static string[] ShaderCaches() =>
+        [Path.Combine(Local, "NVIDIA", "DXCache"), Path.Combine(Local, "NVIDIA", "GLCache"), Path.Combine(Local, "D3DSCache"),
+         // where Nvidia's drivers have kept theirs since about 2023, and Intel's
+         Path.Combine(LocalLow, "NVIDIA", "DXCache"), Path.Combine(LocalLow, "NVIDIA", "PerDriverVersion", "DXCache"), Path.Combine(LocalLow, "Intel", "ShaderCache"),
+         Path.Combine(Local, "AMD", "DxCache")];
+
     public static List<CleanupSpot> Spots() =>
     [
         new("Temporary files", "Left behind by installers and apps. Only files untouched for a week, so nothing in use goes.",
             [Path.Combine(Local, "Temp"), Path.Combine(Path.GetDirectoryName(Environment.SystemDirectory)!, "Temp")], 7),
         new("Old shader caches", "Graphics drivers rebuild these as you play. Only ones a month old, so your current games keep theirs.",
-            [Path.Combine(Local, "NVIDIA", "DXCache"), Path.Combine(Local, "NVIDIA", "GLCache"), Path.Combine(Local, "D3DSCache"),
-             // where Nvidia's drivers have kept theirs since about 2023, and Intel's
-             Path.Combine(LocalLow, "NVIDIA", "DXCache"), Path.Combine(LocalLow, "NVIDIA", "PerDriverVersion", "DXCache"), Path.Combine(LocalLow, "Intel", "ShaderCache"),
-             Path.Combine(Local, "AMD", "DxCache")], 30),
+            ShaderCaches(), 30),
         new("Leftover driver installers", "Unpacked Nvidia and AMD installers from past driver updates. The installed driver doesn't need them.",
             [Path.Combine(Drive, "NVIDIA"), Path.Combine(Drive, "AMD"),
              Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NVIDIA Corporation", "Downloader")], 14),

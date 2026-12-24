@@ -250,7 +250,8 @@ public static class Tweaks
                               ? behind ? $"Nvidia driver {latest} is out and you have {installed}. " : $"You have Nvidia's newest driver, {installed}. "
                               : $"Your Nvidia driver is from {hw?.NvidiaDriverDate:MMMM yyyy}. ")
                         + "Nvidia's Game Ready drivers bring fixes and speed-ups for recent games. Optimiser checks for a new one each time "
-                        + "it starts. The NVIDIA app installs it in a couple of clicks.",
+                        + "it starts. The NVIDIA app installs it in a couple of clicks. It can also rebuild your games' shaders after an "
+                        + "update, so the first match doesn't stutter: turn on Auto Shader Compilation under Graphics > Global Settings > Shader Cache.",
             AppliesTo = hw => hw.NvidiaDriverDate != null,
             IsOn = () => latest != null && installed != null ? !behind : hw?.NvidiaDriverDate > DateTime.Now.AddDays(-90),
             ButtonText = "Open NVIDIA app",

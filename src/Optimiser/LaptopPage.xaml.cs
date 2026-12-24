@@ -34,6 +34,7 @@ public partial class LaptopPage : UserControl
                 : $"Optimiser doesn't know the modes for this laptop's firmware ({firmware}) yet, so it leaves them alone. Use MSI Center.";
             if (!known || !IsVisible) return;
             KeepSwitch.IsChecked = Settings.Get(Fans.KeepSetting, true);
+            BatterySwitch.IsChecked = Settings.Get(Fans.BatterySetting, false);
             if (!settle.IsEnabled) ShowCurve(saved);
             Read();
             timer.Start(); // so a change made in MSI Center shows here too
@@ -45,11 +46,11 @@ public partial class LaptopPage : UserControl
     async void Read()
     {
         if (busy) return;
-        var (mode, cpu, gpu, fans, boost) = await Task.Run(() => (Msi.Current(), Msi.Read(Msi.CpuTemp), Msi.Read(Msi.GpuTemp), Heat.FanRpm(), Fans.BoostOn()));
-        if (!busy && IsVisible) Show(mode, cpu, gpu, fans, boost);
+        var (mode, cpu, gpu, fans, boost, charge) = await Task.Run(() => (Msi.Current(), Msi.Read(Msi.CpuTemp), Msi.Read(Msi.GpuTemp), Heat.FanRpm(), Fans.BoostOn(), Msi.ChargeLimit()));
+        if (!busy && IsVisible) Show(mode, cpu, gpu, fans, boost, charge);
     }
 
-    void Show((LaptopMode Mode, bool Curve)? now, byte? cpu, byte? gpu, int[]? fans, bool? boost)
+    void Show((LaptopMode Mode, bool Curve)? now, byte? cpu, byte? gpu, int[]? fans, bool? boost, int? charge)
     {
         var buttons = Modes.Children.Cast<RadioButton>().ToList(); // in LaptopMode's order
         for (var i = 0; i < buttons.Count; i++) buttons[i].IsChecked = now is { } n && (int)n.Mode == i;
@@ -58,6 +59,8 @@ public partial class LaptopPage : UserControl
             : "Pick a mode to set it.";
         CurveSwitch.IsChecked = now is { Curve: true };
         BoostSwitch.IsChecked = boost == true;
+        ChargePanel.Visibility = charge == null ? Visibility.Collapsed : Visibility.Visible;
+        foreach (RadioButton pick in ChargePicker.Children) pick.IsChecked = (string)pick.Tag == $"{charge}";
         Graph.Cpu = cpu;
         (CpuFan.Rpm, GpuFan.Rpm) = fans is [var a, var b] ? (a, b) : (0, 0);
         (CpuRpm.Text, GpuRpm.Text) = fans is [var x, var y] ? (Speed(x), Speed(y)) : ("–", "–");
@@ -87,6 +90,24 @@ public partial class LaptopPage : UserControl
     {
         var on = BoostSwitch.IsChecked == true;
         Change(() => Fans.SetBoost(on));
+    }
+
+    void OnCharge(object sender, RoutedEventArgs e)
+    {
+        if (sample) return;
+        var level = int.Parse((string)((RadioButton)sender).Tag);
+        Change(() => Msi.SetChargeLimit(level));
+    }
+
+    void OnBattery(object sender, RoutedEventArgs e)
+    {
+        if (sample) return;
+        var on = BatterySwitch.IsChecked == true;
+        Change(() =>
+        {
+            Settings.Set(Fans.BatterySetting, on);
+            Fans.ForBattery(on && Stats.OnBattery()); // off puts the mode back now
+        });
     }
 
     void OnCurve(object sender, RoutedEventArgs e)
@@ -123,6 +144,6 @@ public partial class LaptopPage : UserControl
         KeepSwitch.IsChecked = true;
         ShowCurve(Fans.Preset("Quiet"));
         settle.Stop();
-        Show((LaptopMode.Balanced, true), 64, 57, [2353, 3504], false);
+        Show((LaptopMode.Balanced, true), 64, 57, [2353, 3504], false, 80);
     }
 }

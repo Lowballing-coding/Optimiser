@@ -92,23 +92,28 @@ public static class Heat
     // Share of the whole CPU each process used over the wait, busiest five, as "name 12%", and the total.
     public static (double Cpu, string[] Top) TopProcesses(TimeSpan wait)
     {
-        static Dictionary<int, (string Name, TimeSpan Time)> Times()
-        {
-            var times = new Dictionary<int, (string, TimeSpan)>();
-            foreach (var p in Process.GetProcesses())
-                using (p)
-                    try { times[p.Id] = (p.ProcessName, p.TotalProcessorTime); }
-                    catch { } // protected processes and ones that just closed
-            return times;
-        }
-        var before = Times();
+        var before = CpuTimes();
         Thread.Sleep(wait);
-        var used = Times().Where(a => before.ContainsKey(a.Key))
-            .Select(a => (a.Value.Name, Percent: 100 * (a.Value.Time - before[a.Key].Time).TotalMilliseconds / wait.TotalMilliseconds / Environment.ProcessorCount))
-            .Where(u => u.Percent > 0)
-            .ToList();
-        return (Math.Min(100, used.Sum(u => u.Percent)), [.. used.OrderByDescending(u => u.Percent).Take(5).Select(u => $"{u.Name} {u.Percent:0.#}%")]);
+        var used = Usage(before, CpuTimes(), wait);
+        return (Math.Min(100, used.Sum(u => u.Percent)), [.. used.Take(5).Select(u => $"{u.Name} {u.Percent:0.#}%")]);
     }
+
+    // The CPU time each running program has used so far, by process id.
+    public static Dictionary<int, (string Name, TimeSpan Time)> CpuTimes()
+    {
+        var times = new Dictionary<int, (string, TimeSpan)>();
+        foreach (var p in Process.GetProcesses())
+            using (p)
+                try { times[p.Id] = (p.ProcessName, p.TotalProcessorTime); }
+                catch { } // protected processes and ones that just closed
+        return times;
+    }
+
+    // Each program's share of the whole CPU between two of those, busiest first. A browser's many processes count as one.
+    public static List<(string Name, double Percent, HashSet<int> Ids)> Usage(Dictionary<int, (string Name, TimeSpan Time)> before, Dictionary<int, (string Name, TimeSpan Time)> after, TimeSpan time) =>
+        [.. after.Where(a => before.TryGetValue(a.Key, out var b) && b.Name == a.Value.Name).GroupBy(a => a.Value.Name)
+            .Select(g => (g.Key, Percent: 100 * g.Sum(a => (a.Value.Time - before[a.Key].Time).TotalMilliseconds) / time.TotalMilliseconds / Environment.ProcessorCount, g.Select(a => a.Key).ToHashSet()))
+            .Where(u => u.Percent > 0).OrderByDescending(u => u.Percent)];
 
     // Newest first, kept in HKLM with the other settings.
     public static List<Spike> Spikes() => Load<Spike>(SpikesSetting);

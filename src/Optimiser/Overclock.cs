@@ -47,13 +47,25 @@ public sealed class NvGpu : IDisposable
 
     public (int Core, int Memory) Offsets => (Get(device, CoreClock) ?? 0, Get(device, MemoryClock) ?? 0);
 
-    public void Set((int Core, int Memory) o)
+    // Top: the fastest the core may go in MHz, or 0 for no limit. A cooler setting's offset is only tested up to that speed,
+    // so the limit goes on before the offset goes up, and only comes off once the GPU is back at stock.
+    public void Set((int Core, int Memory) o, int top = 0)
     {
+        if (top > 0) SetTop(top);
+        else if (Offsets.Core != 0) Put(device, CoreClock, 0);
+        if (top == 0) nvmlDeviceResetGpuLockedClocks(device); // refused where limits aren't supported, and then there's none to lift
         if (Put(device, CoreClock, o.Core) is var a and not 0) throw new InvalidOperationException($"The driver refused the core clock (error {a}).");
         if (Put(device, MemoryClock, o.Memory) is var b and not 0) throw new InvalidOperationException($"The driver refused the memory clock (error {b}).");
     }
 
     public int? Temp => nvmlDeviceGetTemperature(device, 0, out var t) == 0 ? (int)t : null;
+    void SetTop(int mhz)
+    {
+        if (nvmlDeviceSetGpuLockedClocks(device, 0, (uint)mhz) is var e and not 0)
+            throw new InvalidOperationException($"This GPU's driver doesn't let apps limit its top speed (error {e}), so it can't be made cooler this way.");
+    }
+
+    public double? Watts => nvmlDeviceGetPowerUsage(device, out var mw) == 0 ? mw / 1000.0 : null;
     public int? Clock => nvmlDeviceGetClockInfo(device, 0, out var c) == 0 ? (int)c : null;
 
     public void Dispose() => nvmlShutdown();
@@ -86,6 +98,9 @@ public sealed class NvGpu : IDisposable
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetClockInfo(IntPtr device, int clock, out uint mhz);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetClockOffsets(IntPtr device, ref ClockOffset offset);
     [DllImport("nvml.dll")] static extern int nvmlDeviceSetClockOffsets(IntPtr device, ref ClockOffset offset);
+    [DllImport("nvml.dll")] static extern int nvmlDeviceSetGpuLockedClocks(IntPtr device, uint lowest, uint highest);
+    [DllImport("nvml.dll")] static extern int nvmlDeviceResetGpuLockedClocks(IntPtr device);
+    [DllImport("nvml.dll")] static extern int nvmlDeviceGetPowerUsage(IntPtr device, out uint milliwatts);
 }
 
 // What the Overclock page shows while a tune runs.
@@ -105,8 +120,8 @@ public static class Overclock
     public static bool Running => running != null;
 
     // Offsets a test was running when Optimiser last stopped without finishing it, which usually means the PC froze.
-    public static (int Core, int Memory)? Crashed => Parse(Settings.GetText(CrashedSetting));
-    public static (int Core, int Memory)? Saved => Parse(Settings.GetText(SavedSetting));
+    public static (int Core, int Memory, int Top)? Crashed => Parse(Settings.GetText(CrashedSetting));
+    public static (int Core, int Memory, int Top)? Saved => Parse(Settings.GetText(SavedSetting));
 
     // At startup: after an unfinished test, go back to stock; otherwise put back saved offsets if you asked to keep them.
     public static void Start()
@@ -123,10 +138,26 @@ public static class Overclock
             else if (Settings.Get(KeepSetting, false) && Saved is { } saved)
             {
                 using var gpu = NvGpu.Open(out _);
-                gpu?.Set(saved);
+                gpu?.Set((saved.Core, saved.Memory), saved.Top);
             }
         }
         catch { } // the GPU stays at whatever the driver has, which after a restart is stock
+    }
+
+    // The top speed that's on now. The driver can't be asked, so it's the saved one while the saved offsets are on.
+    public static int TopNow(NvGpu gpu) => TopOf(Saved, gpu.Offsets);
+    public static int TopOf((int Core, int Memory, int Top)? saved, (int, int) now) => saved is { } s && (s.Core, s.Memory) == now ? s.Top : 0;
+
+    // After a sleep, in case the driver forgot the top speed but not the offset, which was only tested up to it.
+    public static void Wake()
+    {
+        try
+        {
+            if (Running || Saved is not { Top: > 0 } saved) return;
+            using var gpu = NvGpu.Open(out _);
+            if (gpu != null && TopNow(gpu) > 0) gpu.Set((saved.Core, saved.Memory), saved.Top);
+        }
+        catch { } // a driver that's still waking up
     }
 
     public static void Stop() => running?.Cancel();
@@ -147,24 +178,25 @@ public static class Overclock
     }
 
     // Takes up to about 15 minutes. Returns what to tell you; the GPU is left on offsets that passed, or stock.
-    public static Task<string> Tune(Action<TuneProgress> report)
+    // cooler: the same speed for less power, rather than more speed.
+    public static Task<string> Tune(Action<TuneProgress> report, bool cooler = false)
     {
         if (running != null) throw new InvalidOperationException("A test is already running.");
         if (Benchmark.Running) throw new InvalidOperationException("The benchmark on the Stats page is running. Try again when it's finished.");
         var cancel = running = new CancellationTokenSource();
         return Task.Run(() =>
         {
-            try { return TuneOn(report, cancel.Token); }
+            try { return TuneOn(report, cooler, cancel.Token); }
             finally { running = null; }
         });
     }
 
-    static string TuneOn(Action<TuneProgress> report, CancellationToken stop)
+    static string TuneOn(Action<TuneProgress> report, bool cooler, CancellationToken stop)
     {
         using var gpu = NvGpu.Open(out var why) ?? throw new InvalidOperationException(why);
         if (Stats.OnBattery()) return "Plug your laptop in first. On battery the GPU runs slower, so the test wouldn't find its real limit.";
         var stress = new GpuStress();
-        var before = gpu.Offsets;
+        var (before, topBefore) = (gpu.Offsets, TopNow(gpu));
         var (coreCap, memoryCap) = (CoreCap, MemoryCap);
         if (Crashed is { } c)
         {
@@ -172,22 +204,24 @@ public static class Overclock
             if (c.Core > 0) coreCap = Math.Min(coreCap, c.Core - CoreStep);
             if (c.Memory > 0) memoryCap = Math.Min(memoryCap, c.Memory - MemoryStep);
         }
-        var steps = coreCap / CoreStep + memoryCap / MemoryStep + 3;
+        var steps = coreCap / CoreStep + (cooler ? 0 : memoryCap / MemoryStep) + 3;
         var done = 0;
-        var (temps, clocks) = (new List<int>(), new List<int>());
+        var (temps, clocks, watts, top) = (new List<int>(), new List<int>(), new List<double>(), 0);
 
         (Verdict Verdict, double Score) Test((int Core, int Memory) o, string stage, TimeSpan time)
         {
             Settings.SetText(TestingSetting, $"{o.Core},{o.Memory}");
-            gpu.Set(o);
+            gpu.Set(o, top);
             var fraction = (double)done++ / steps;
             temps.Clear();
             clocks.Clear();
+            watts.Clear();
             var result = stress.Run(time, () =>
             {
                 var (t, mhz) = (gpu.Temp, gpu.Clock);
                 if (t is { } tv) temps.Add(tv);
                 if (mhz is { } cv) clocks.Add(cv);
+                if (gpu.Watts is { } w) watts.Add(w);
                 report(new(stage, fraction, o, t, mhz));
                 return stop.IsCancellationRequested ? Verdict.Stopped : t >= gpu.TempLimit ? Verdict.TooHot : null;
             });
@@ -203,13 +237,45 @@ public static class Overclock
         }
 
         double stockScore = 0;
+
+        string FinalCheckFailed(Verdict verdict) => verdict is Verdict.Stopped or Verdict.TooHot
+            ? Ended(gpu, before, verdict, "in the final check", topBefore) : Ended(gpu, (0, 0), verdict, "in the final check");
+
+        // Holds the GPU to the speed it kept up by itself under full load, then raises the offset in steps. The driver picks the
+        // voltage by speed, and an offset moves each speed to a lower voltage, so it does the same work for fewer watts.
+        string Cooler(double? clock, double? power)
+        {
+            if (clock is not { } c || power is not { } usual) throw new InvalidOperationException("Your Nvidia driver doesn't say how fast the GPU runs or how much power it draws.");
+            top = (int)c / 15 * 15; // Nvidia's clocks go in steps of 15 MHz
+            var best = 0;
+            for (var core = CoreStep; core <= coreCap; core += CoreStep)
+            {
+                var (verdict, score) = Test((core, 0), $"Testing +{core} MHz, held to {top} MHz", Step);
+                if (verdict is Verdict.TooHot or Verdict.Stopped) return Ended(gpu, before, verdict, $"at +{core} MHz", topBefore);
+                if (verdict is Verdict.Errors or Verdict.Crashed) { best = Math.Max(0, best - CoreStep); break; }
+                if (Average(clocks) > top + 30) { Restore(gpu, before, topBefore); return "Your Nvidia driver doesn't hold the GPU to a top speed, so it can't be made cooler this way. It's back where it was."; }
+                if (score < stockScore * 0.97) break;
+                best = core;
+            }
+            if (best == 0) { Restore(gpu, (0, 0)); return "This GPU couldn't do the same work on less power. It's on Nvidia's own clocks."; }
+            var (final, finalScore) = Test((best, 0), "Checking the result for two minutes", Final);
+            if (final != Verdict.Passed) return FinalCheckFailed(final);
+            var now = watts.DefaultIfEmpty(usual).Average();
+            if (usual - now < 3 || finalScore < stockScore * 0.97) { Restore(gpu, (0, 0)); return $"The GPU still drew {now:0} W, so this doesn't make it cooler. It's on Nvidia's own clocks."; }
+            Settings.SetText(SavedSetting, $"{best},0,{top}");
+            Settings.SetText(CrashedSetting, null);
+            return $"Found a cooler setting: +{best} MHz, held to {top:N0} MHz. In the test the GPU drew {now:0} W instead of {usual:0} W "
+                 + $"at {finalScore / stockScore:0%} of the speed, up to {temps.DefaultIfEmpty().Max()} °C.";
+        }
+
         try
         {
             // A cold GPU boosts higher for its first seconds, which would make every later step look slower.
             var (verdict, _) = Test((0, 0), "Warming up the GPU", Warmup);
             if (verdict == Verdict.Passed) (verdict, stockScore) = Test((0, 0), "Testing at Nvidia's own clocks", Baseline);
-            if (verdict != Verdict.Passed) return Ended(gpu, before, verdict, "at Nvidia's own clocks");
+            if (verdict != Verdict.Passed) return Ended(gpu, before, verdict, "at Nvidia's own clocks", topBefore);
             var stockClock = Average(clocks);
+            if (cooler) return Cooler(stockClock, watts.Count > 0 ? watts.Average() : null);
 
             // Each step has to pass and be no slower than the best so far (memory that's too fast starts
             // correcting its own errors, which shows up as lost speed before it shows up as errors).
@@ -218,7 +284,7 @@ public static class Overclock
             for (var core = CoreStep; core <= coreCap; core += CoreStep)
             {
                 (verdict, var score) = Test((core, 0), $"Testing the core at +{core} MHz", Step);
-                if (verdict is Verdict.TooHot or Verdict.Stopped) return Ended(gpu, before, verdict, $"at +{core} MHz");
+                if (verdict is Verdict.TooHot or Verdict.Stopped) return Ended(gpu, before, verdict, $"at +{core} MHz", topBefore);
                 if (verdict is Verdict.Errors or Verdict.Crashed) { best.Core = Math.Max(0, best.Core - CoreStep); break; }
                 if (score < bestScore * 0.97) break;
                 (best.Core, bestScore) = (core, Math.Max(bestScore, score));
@@ -226,7 +292,7 @@ public static class Overclock
             for (var memory = MemoryStep; memory <= memoryCap; memory += MemoryStep)
             {
                 (verdict, var score) = Test((best.Core, memory), $"Testing the memory at +{memory} MHz", Step);
-                if (verdict is Verdict.TooHot or Verdict.Stopped) return Ended(gpu, before, verdict, $"at +{memory} MHz");
+                if (verdict is Verdict.TooHot or Verdict.Stopped) return Ended(gpu, before, verdict, $"at +{memory} MHz", topBefore);
                 if (verdict is Verdict.Errors or Verdict.Crashed) { best.Memory = Math.Max(0, best.Memory - MemoryStep); break; }
                 if (score < bestScore * 0.97) break;
                 (best.Memory, bestScore) = (memory, Math.Max(bestScore, score));
@@ -234,7 +300,7 @@ public static class Overclock
 
             if (best == (0, 0)) return Ended(gpu, (0, 0), Verdict.Slower, "");
             (verdict, var finalScore) = Test(best, "Checking the result for two minutes", Final);
-            if (verdict is not Verdict.Passed) return Ended(gpu, verdict is Verdict.Stopped or Verdict.TooHot ? before : (0, 0), verdict, "in the final check");
+            if (verdict is not Verdict.Passed) return FinalCheckFailed(verdict);
             var gain = (finalScore / stockScore - 1) * 100;
             if (gain < 1) return Ended(gpu, (0, 0), Verdict.Slower, "");
 
@@ -246,7 +312,7 @@ public static class Overclock
         }
         catch
         {
-            Restore(gpu, before);
+            Restore(gpu, before, topBefore);
             throw;
         }
         finally
@@ -256,9 +322,9 @@ public static class Overclock
         }
     }
 
-    static string Ended(NvGpu gpu, (int, int) back, Verdict verdict, string where)
+    static string Ended(NvGpu gpu, (int, int) back, Verdict verdict, string where, int top = 0)
     {
-        Restore(gpu, back);
+        Restore(gpu, back, top);
         var now = back == (0, 0) ? "Your GPU is back on Nvidia's own clocks." : "Your GPU is back where it was.";
         return verdict switch
         {
@@ -273,15 +339,18 @@ public static class Overclock
         };
     }
 
-    static void Restore(NvGpu gpu, (int, int) offsets)
+    static void Restore(NvGpu gpu, (int, int) offsets, int top = 0)
     {
-        try { gpu.Set(offsets); }
+        try { gpu.Set(offsets, top); }
         catch { gpu.Set((0, 0)); }
     }
 
     static double? Average(List<int> values) => values.Count > 0 ? values.Average() : null;
 
-    public static (int Core, int Memory)? Parse(string? text) =>
-        text?.Split(',') is [var a, var b] && int.TryParse(a, CultureInfo.InvariantCulture, out var core)
-            && int.TryParse(b, CultureInfo.InvariantCulture, out var memory) ? (core, memory) : null;
+    // "core,memory", with the top speed after them for a cooler setting.
+    public static (int Core, int Memory, int Top)? Parse(string? text)
+    {
+        var n = (text ?? "").Split(',').Select(p => int.TryParse(p, CultureInfo.InvariantCulture, out var v) ? v : (int?)null).ToArray();
+        return n is [{ } core, { } memory] ? (core, memory, 0) : n is [{ } c, { } m, { } top] ? (c, m, Math.Max(0, top)) : null;
+    }
 }

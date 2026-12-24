@@ -1,0 +1,18 @@
+# Reads a Rocket League replay file for the Coach. Built into replay.dll and bundled in Optimiser.exe by build.yml.
+[package]
+name = "replay"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+boxcars = "=0.13.1" # new Rocket League updates can need a newer one
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

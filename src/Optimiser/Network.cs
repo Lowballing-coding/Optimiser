@@ -3,7 +3,7 @@ using System.Net.NetworkInformation;
 namespace Optimiser;
 
 // Ping, jitter and packet loss, measured only: nothing about the network is changed. One ping every 2 seconds while
-// the overlay is showing or the Stats page is open, over the last minute. Neither Epic nor Activision publish a
+// the overlay is showing, the Stats page is open or Rocket League is being played, over the last minute. Neither Epic nor Activision publish a
 // server address to ping, so by default it measures the route to Cloudflare's nearest server (1.1.1.1), which shows
 // Wi-Fi drops and a busy line the same way; Settings takes a game server's address instead.
 public static class Network
@@ -13,17 +13,18 @@ public static class Network
     static readonly Queue<long?> pings = new(); // round trip in ms, null for a lost one; also the lock
     static Timer? timer;
     static string? lastHost;
-    static volatile bool overlay, page;
+    static volatile bool overlay, page, game;
 
     public static string Host => Settings.GetText(HostSetting) is { Length: > 0 } h ? h : DefaultHost;
 
-    // Whoever needs the numbers says so; pinging stops when neither does.
+    // Whoever needs the numbers says so; pinging stops when nobody does.
     public static bool ForOverlay { set { overlay = value; Wake(); } }
+    public static bool ForGame { set { game = value; Wake(); } }
     public static bool ForPage { set { page = value; Wake(); } }
 
     static void Wake()
     {
-        if (!overlay && !page)
+        if (!overlay && !page && !game)
         {
             timer?.Dispose();
             timer = null;

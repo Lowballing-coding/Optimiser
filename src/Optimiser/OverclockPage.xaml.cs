@@ -30,14 +30,15 @@ public partial class OverclockPage : UserControl
             return;
         }
         GpuName.Text = gpu.Name;
-        var o = gpu.Offsets;
+        var (o, top) = (gpu.Offsets, Overclock.TopNow(gpu));
         (State.Text, StateDot.Fill) = o == (0, 0) ? ("On Nvidia's own clocks.", Paint("Muted"))
+                                    : top > 0 ? ($"Running cooler: +{o.Core} MHz, held to {top:N0} MHz.", Paint("Good"))
                                     : ($"Overclocked: +{o.Core} MHz core, +{o.Memory} MHz memory.", Paint("Good"));
         if (Overclock.Crashed is { } c && Result.Visibility != Visibility.Visible)
             ShowResult($"The last test didn't finish at +{c.Core} MHz core and +{c.Memory} MHz memory, most likely because the PC froze. "
                      + "Your GPU started on stock clocks, and the next test stays below that setting.");
         Controls.Visibility = Visibility.Visible;
-        TuneButton.IsEnabled = true;
+        TuneButton.IsEnabled = CoolButton.IsEnabled = true;
         StockButton.IsEnabled = o != (0, 0) || Overclock.Saved != null;
     }
 
@@ -58,7 +59,7 @@ public partial class OverclockPage : UserControl
 
     async void OnTune(object sender, RoutedEventArgs e)
     {
-        TuneButton.IsEnabled = StockButton.IsEnabled = false;
+        TuneButton.IsEnabled = CoolButton.IsEnabled = StockButton.IsEnabled = false;
         StopButton.Visibility = Testing.Visibility = Visibility.Visible;
         StopButton.IsEnabled = true;
         Result.Visibility = Visibility.Collapsed;
@@ -67,7 +68,7 @@ public partial class OverclockPage : UserControl
         string result;
         try
         {
-            result = await Overclock.Tune(p => Dispatcher.InvokeAsync(() => ShowProgress(p)));
+            result = await Overclock.Tune(p => Dispatcher.InvokeAsync(() => ShowProgress(p)), cooler: sender == CoolButton);
         }
         catch (Exception ex) { result = $"The test couldn't run: {ex.Message}"; }
         Show();
@@ -115,6 +116,6 @@ public partial class OverclockPage : UserControl
         (State.Text, StateDot.Fill) = ("Testing. Your games and other GPU apps will be slow until it finishes.", Paint("Warn"));
         Testing.Visibility = StopButton.Visibility = Visibility.Visible;
         (Stage.Text, Live.Text, Bar.Value) = ("Testing the memory at +300 MHz", "74 °C   1,785 MHz", 55);
-        TuneButton.IsEnabled = StockButton.IsEnabled = false;
+        TuneButton.IsEnabled = CoolButton.IsEnabled = StockButton.IsEnabled = false;
     }
 }

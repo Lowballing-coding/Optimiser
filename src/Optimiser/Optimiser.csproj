@@ -24,6 +24,8 @@
     <Resource Include="Assets\optimiser.ico" />
     <Resource Include="Assets\*.ttf" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" /> <!-- the licence has to travel with the exe -->
+    <!-- Reads replay files for the Coach. build.yml builds it with Rust first; without it that one panel says so. -->
+    <None Include="..\Replay\target\release\replay.dll" Link="replay.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\Replay\target\release\replay.dll')" />
     <PackageReference Include="System.Management" Version="10.0.12" />
   </ItemGroup>
 

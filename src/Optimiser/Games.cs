@@ -9,7 +9,7 @@ public record Game(string Name, string Folder, string Source)
     public string Detail => $"{Source}: {Folder}";
 }
 
-// Finds installed games: Steam, Epic, EA, Ubisoft and GOG libraries, plus folders added by hand. A process counts as a game
+// Finds installed games: Steam, Epic, EA, Ubisoft, GOG, Battle.net and Xbox libraries, plus folders added by hand. A process counts as a game
 // when its .exe lives inside one of these folders.
 public static partial class Games
 {
@@ -22,7 +22,8 @@ public static partial class Games
         var epic = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             @"Epic\EpicGamesLauncher\Data\Manifests");
         var epic2 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"com.epicgames.eglv2\installations.jsonl");
-        return [.. Visible(Steam(steam).Concat(Epic(epic)).Concat(EpicV2(epic2)).Concat(OtherStores()).Concat(Added()))
+        return [.. Visible(Steam(steam).Concat(Epic(epic)).Concat(EpicV2(epic2)).Concat(OtherStores())
+            .Concat(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed).SelectMany(d => Xbox(d.Name))).Concat(Added()))
             .Where(g => Directory.Exists(g.Folder))
             .DistinctBy(g => Path.GetFullPath(g.Folder).TrimEnd('\\').ToLowerInvariant())
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)];
@@ -114,19 +115,47 @@ public static partial class Games
         return games;
     }
 
+    // The Xbox app leaves a hidden .GamingRoot file at the top of each drive it installs to: "RGBX", how many folders, then
+    // each folder's path on that drive. A game is a folder in there with a Content folder inside.
+    public static List<Game> Xbox(string drive)
+    {
+        var games = new List<Game>();
+        try
+        {
+            var file = new FileInfo(Path.Combine(drive, ".GamingRoot"));
+            if (!file.Exists || file.Length is < 10 or > 65536) return games;
+            var bytes = File.ReadAllBytes(file.FullName);
+            if (!bytes.AsSpan(0, 4).SequenceEqual("RGBX"u8)) return games;
+            foreach (var path in System.Text.Encoding.Unicode.GetString(bytes, 8, bytes.Length - 8).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var library = Path.GetFullPath(Path.Combine(drive, path.TrimStart('\\')));
+                if (Directory.Exists(library) && !TooBroad(library))
+                    games.AddRange(Directory.EnumerateDirectories(library).Where(d => Directory.Exists(Path.Combine(d, "Content")))
+                        .Select(d => new Game(Path.GetFileName(d), d, "Xbox")));
+            }
+        }
+        catch { } // a locked or odd file, as with the others
+        return games;
+    }
+
     // The EA app, Ubisoft Connect and GOG Galaxy each write one registry key per installed game, with its folder in it.
-    // ponytail: Xbox and Battle.net games aren't found; their folders can be added by hand.
+    // Battle.net only lists its games with Windows' installed programs, next to itself.
     static IEnumerable<Game> OtherStores()
     {
         const string software = @"HKEY_LOCAL_MACHINE\SOFTWARE\", software32 = software + @"WOW6432Node\";
         return [.. FromRegistry(software + "EA Games", "Install Dir", "DisplayName", "EA app"),
                 .. FromRegistry(software32 + "EA Games", "Install Dir", "DisplayName", "EA app"),
                 .. FromRegistry(software32 + @"Ubisoft\Launcher\Installs", "InstallDir", null, "Ubisoft Connect"),
-                .. FromRegistry(software32 + @"GOG.com\Games", "path", "gameName", "GOG")];
+                .. FromRegistry(software32 + @"GOG.com\Games", "path", "gameName", "GOG"),
+                .. FromRegistry(software32 + @"Microsoft\Windows\CurrentVersion\Uninstall", "InstallLocation", "DisplayName", "Battle.net", BattleNet)];
     }
 
+    public static bool BattleNet(Microsoft.Win32.RegistryKey program) =>
+        program.GetValue("UninstallString") is string how && how.Contains("Blizzard Uninstaller", StringComparison.OrdinalIgnoreCase)
+        && !how.Contains("--uid=battle.net", StringComparison.OrdinalIgnoreCase);
+
     // Named by nameValue, else by its folder.
-    public static List<Game> FromRegistry(string key, string folderValue, string? nameValue, string store)
+    public static List<Game> FromRegistry(string key, string folderValue, string? nameValue, string store, Func<Microsoft.Win32.RegistryKey, bool>? only = null)
     {
         var games = new List<Game>();
         using var root = Reg.Open(key);
@@ -135,7 +164,8 @@ public static partial class Games
             try
             {
                 using var k = root!.OpenSubKey(id);
-                if (k?.GetValue(folderValue) is not string { Length: > 0 } path || k.GetValue("dependsOn") is string { Length: > 0 }) continue; // GOG's add-ons
+                if (k?.GetValue(folderValue) is not string { Length: > 0 } path || k.GetValue("dependsOn") is string { Length: > 0 } // GOG's add-ons
+                    || only?.Invoke(k) == false) continue;
                 var folder = Path.GetFullPath(path).TrimEnd('\\'); // Ubisoft writes it with forward slashes
                 if (!TooBroad(folder))
                     games.Add(new(nameValue != null && k.GetValue(nameValue) is string { Length: > 0 } name ? name : Path.GetFileName(folder), folder, store));

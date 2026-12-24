@@ -35,6 +35,7 @@ public static class Fps
     {
         public readonly FrameStats Stats = new();
         public readonly DateTime Start = DateTime.Now;
+        public readonly Queue<double[]> Recent = new(); // the frame times of the last 10 ticks, for the overlay's graph
         public uint[] Pids = [];
         public double? Live; // FPS over the last second, in front or not; null before the first frames
         public long LiveAt, Frames, ProfileFrames;
@@ -51,7 +52,7 @@ public static class Fps
         lock (plays)
         {
             if (plays.Count > 0 && etw?.Finished.IsCompleted == true) Start(); // stopped from outside
-            foreach (var p in plays.Values)
+            foreach (var (game, p) in plays)
             {
                 var ms = p.Pids.Select(Counter.Drain).MaxBy(m => m.Count) ?? [];
                 var now = Stopwatch.GetTimestamp();
@@ -63,6 +64,9 @@ public static class Fps
                 // before this tick too; that loses ~2 s per alt-tab. Per-frame times against foreground changes if it matters.
                 if (p.FrontTicks < 3) continue;
                 foreach (var m in ms) p.Stats.Add(m);
+                Stutters.Note(game, ms);
+                p.Recent.Enqueue([.. ms]);
+                if (p.Recent.Count > 10) p.Recent.Dequeue();
                 p.Frames += ms.Count;
                 if (profileOn) p.ProfileFrames += ms.Count;
             }
@@ -132,6 +136,14 @@ public static class Fps
             var (game, p) = plays.MaxBy(x => (x.Value.InFront, x.Value.Frames));
             return (Summarise(game, p), p.Live, p.InFront);
         }
+    }
+
+    // The frame times of about the last 10 seconds of the game in front, the longest of each slice so a hitch still shows.
+    public static double[] Recent(int points)
+    {
+        double[] all;
+        lock (plays) all = plays.Values.FirstOrDefault(p => p.InFront) is { } p ? [.. p.Recent.SelectMany(r => r)] : [];
+        return [.. all.Chunk(Math.Max(1, (int)Math.Ceiling(all.Length / (double)points))).Select(c => c.Max())];
     }
 
     static FpsSession Summarise(string game, Play p)

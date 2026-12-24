@@ -88,7 +88,7 @@ public static class Coach
         finally { watching = 0; }
     }
 
-    static readonly string Game = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Rocket League", "TAGame");
+    public static readonly string Game = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Rocket League", "TAGame");
     static string GameLog => Path.Combine(Game, "Logs", "Launch.log");
 
     // The Stats API doesn't say which player is you, but Epic starts the game with your player id.
