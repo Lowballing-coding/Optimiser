@@ -207,4 +207,16 @@ public static class Fans
         if (Msi.Read(Boost) is not { } b || !Msi.Write([(Boost, (byte)(on ? b | BoostBit : b & ~BoostBit))]))
             throw new InvalidOperationException("The laptop didn't switch Cooler Boost. Try again, or press Fn and the up arrow.");
     }
+
+    // For a test: true if this changed it, so the test knows to change it back. False on a laptop without it.
+    public static bool TryBoost(bool on)
+    {
+        try
+        {
+            if (BoostOn() != !on) return false;
+            SetBoost(on);
+            return true;
+        }
+        catch (InvalidOperationException) { return false; }
+    }
 }

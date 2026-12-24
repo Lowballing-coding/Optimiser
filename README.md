@@ -34,7 +34,7 @@ It asks for administrator rights because every tweak changes a system setting.
 
 **Game settings check.** The Games page points out what's costing input lag: frame generation or V-Sync in Call of Duty, V-Sync in Rocket League or forced on in the Nvidia driver, and a controller on Bluetooth. It also spots Call of Duty's brightness at its highest, which washes out the colours. It only reads the games' settings files.
 
-**Cooler GPU setting.** **Find a cooler setting** on the Overclock page runs the GPU at about the same speed for less power (an undervolt): it finds a stable clock offset the same way the overclock does, then holds the top speed to what the card reaches now. It's worth it when heat is what slows a game down.
+**Cooler GPU setting.** **Find a cooler setting** on the Overclock page runs the GPU at about the same speed for less power (an undervolt): it finds a stable clock offset the same way the overclock does, then holds the top speed to what the card reaches now. Both searches run an MSI laptop's fans at full speed (Cooler Boost) until they finish, so heat doesn't make the later steps look slower. It's worth it when heat is what slows a game down.
 
 **Windows settings.** Game Mode on, background game recording off, hardware-accelerated GPU scheduling on, and the telemetry service off.
 
@@ -99,7 +99,7 @@ A Windows restore point is also made before the first change.
 
 The quiet profile isn't a registry change, so it isn't listed on the Backups page. It saves the power plan's turbo boost setting and your power mode before changing them, and puts them back when a game starts, when you switch it off (on the Heat or Optimisations page, or with **Undo everything**) and when Optimiser closes, or the next time it starts after a crash. The "Full refresh rate only while gaming" switch also puts the desktop rate back if the NVIDIA App raises it. "Extreme Performance while gaming" goes back to the mode from before when the game closes, when you switch it off and when Optimiser closes. **Restore full speed** on Home isn't saved either: it sets turbo boost to Aggressive, Windows' usual setting, only where it was off, and switches Super Battery to Balanced. The quiet profile, or Super Battery on the Laptop page, goes back the other way. The Laptop page isn't on the Backups page or part of **Undo everything** either: pick Balanced and switch My fan curve and Cooler Boost off for MSI's everyday setup. With **Keep my choices** off too, a restart clears everything the page did. The commands Practice adds to BakkesMod's `rcon_commands.cfg` can be deleted from that file at any time; they come back with the next drill. Apps slowed or paused for a game carry on when it closes, when you change your pick, when Optimiser closes, or the next time it starts after a crash. The cooler GPU setting comes off with **Back to stock** on the Overclock page, or a restart without Optimiser. The charge limit is undone by picking 100%. Disk cleanup can't be undone, which is why it shows the list first and only deletes old files from those folders.
 
-Nothing here turns off Defender or Windows Update, "cleans" the registry or overclocks the CPU. The fans are only changed by what you pick on the Laptop page.
+Nothing here turns off Defender or Windows Update, "cleans" the registry or overclocks the CPU. The fans are only changed by what you pick on the Laptop page, and by the Overclock page while it searches.
 
 ## Building
 

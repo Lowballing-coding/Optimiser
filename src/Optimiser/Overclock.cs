@@ -132,6 +132,7 @@ public static class Overclock
             {
                 Settings.SetText(CrashedSetting, unfinished);
                 Settings.SetText(TestingSetting, null);
+                Fans.TryBoost(false); // the test had the fans at full speed
                 using var gpu = NvGpu.Open(out _);
                 gpu?.Set((0, 0));
             }
@@ -186,8 +187,15 @@ public static class Overclock
         var cancel = running = new CancellationTokenSource();
         return Task.Run(() =>
         {
+            // Heat slows a laptop GPU a little more with every step, which made each one look worse than the last on Peter's
+            // laptop (1,575 MHz down to 1,108 MHz in two minutes, 2026-12-24). The fans at full speed keep the steps comparable.
+            var boosted = Fans.TryBoost(true);
             try { return TuneOn(report, cooler, cancel.Token); }
-            finally { running = null; }
+            finally
+            {
+                if (boosted) Fans.TryBoost(false);
+                running = null;
+            }
         });
     }
 
@@ -270,8 +278,15 @@ public static class Overclock
 
         try
         {
-            // A cold GPU boosts higher for its first seconds, which would make every later step look slower.
-            var (verdict, _) = Test((0, 0), "Warming up the GPU", Warmup);
+            // A cold GPU boosts higher at first, which would make every later step look slower, so this goes on until its speed
+            // has settled, for up to three minutes.
+            var (verdict, last, speed) = (Verdict.Passed, double.MaxValue, 0.0);
+            for (var i = 0; i < 9 && verdict == Verdict.Passed && speed < last * 0.99; i++)
+            {
+                if (i > 0) last = speed;
+                done = 0;
+                (verdict, speed) = Test((0, 0), "Warming up the GPU", Warmup);
+            }
             if (verdict == Verdict.Passed) (verdict, stockScore) = Test((0, 0), "Testing at Nvidia's own clocks", Baseline);
             if (verdict != Verdict.Passed) return Ended(gpu, before, verdict, "at Nvidia's own clocks", topBefore);
             var stockClock = Average(clocks);
@@ -330,7 +345,7 @@ public static class Overclock
         {
             Verdict.Stopped => $"Stopped. {now}",
             Verdict.TooHot => $"Stopped {where} because the GPU reached {gpu.TempLimit} °C. {now} Let the laptop cool, raise it for airflow, "
-                            + "or turn the fans up in MSI Center, then try again.",
+                            + "or turn the fans up, then try again.",
             Verdict.Slower => "Overclocking didn't make this GPU any faster, most likely because the laptop's power limit is already "
                             + "holding it back. Your GPU is on Nvidia's own clocks, which is the best setting for it.",
             Verdict.Errors or Verdict.Crashed when where.StartsWith("at Nvidia") =>

@@ -35,9 +35,9 @@
             <StackPanel x:Name="Controls">
               <WrapPanel x:Name="Buttons" Margin="0,18,0,-10">
                 <Button x:Name="TuneButton" Style="{StaticResource MainButton}" Content="Find a safe overclock" Margin="0,0,10,10" Click="OnTune"
-                        ToolTip="Takes up to about 15 minutes. Keep the laptop plugged in and leave games closed." />
+                        ToolTip="Takes up to about 15 minutes with the fans at full speed. Keep the laptop plugged in and leave games closed." />
                 <Button x:Name="CoolButton" Style="{StaticResource SecondaryButton}" Content="Find a cooler setting" Margin="0,0,10,10" Click="OnTune"
-                        ToolTip="Takes up to about 10 minutes, and it's as loud as a game. Keep the laptop plugged in and leave games closed." />
+                        ToolTip="Takes up to about 10 minutes with the fans at full speed. Keep the laptop plugged in and leave games closed." />
                 <Button x:Name="StopButton" Style="{StaticResource SecondaryButton}" Content="Stop" Margin="0,0,10,10" Click="OnStop"
                         Visibility="Collapsed" />
                 <Button x:Name="StockButton" Style="{StaticResource SecondaryButton}" Content="Back to stock" Margin="0,0,10,10"
@@ -69,7 +69,7 @@
             <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
                        Margin="0,8,0,0" Text="Steps are small: 30 MHz on the core and 100 MHz on the memory, never past +180 and +800. Nvidia counts memory at its data rate, so +800 here is +400 in MSI Afterburner." />
             <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
-                       Margin="0,8,0,0" Text="Each step has to make no wrong answers, keep the driver running and not get slower. The first one that fails ends the search, and Optimiser backs off a step below the last good one for headroom." />
+                       Margin="0,8,0,0" Text="Each step has to make no wrong answers, keep the driver running and not get slower. The first one that fails ends the search, and Optimiser backs off a step below the last good one for headroom. On an MSI laptop the fans run at full speed until it's done, so heat doesn't slow the later steps." />
             <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"
                        Margin="0,8,0,0" Text="The test stops and goes back to where you were if the GPU passes 88 °C, if you press Stop, or if you close Optimiser." />
             <TextBlock Style="{StaticResource MutedText}" FontSize="13" LineHeight="19" MaxWidth="720" HorizontalAlignment="Left"

@@ -1257,6 +1257,8 @@ Fans.SetBoost(true);
 Check(ec[0x98] == 0x82 && Fans.BoostOn() == true, "Cooler Boost only touches its own bit");
 Fans.SetBoost(false);
 Check(ec[0x98] == 0x02, "and goes off again");
+Check(Fans.TryBoost(true) && Fans.BoostOn() == true && !Fans.TryBoost(true) && Fans.TryBoost(false) && Fans.BoostOn() == false,
+      "a test switches Cooler Boost on, and leaves it alone if it was on already");
 
 msiFirmware = "1545IMS1.110";
 writes.Clear();
