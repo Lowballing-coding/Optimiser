@@ -28,6 +28,7 @@ public static class Benchmark
             if (Stats.OnBattery()) throw new InvalidOperationException("Plug the laptop in first: on battery the scores would be much lower.");
             if (Overclock.Running) throw new InvalidOperationException("The overclock test is running.");
             double? maxTemp = null;
+            TimeSpan? hotFrom = null;
             var ending = "Finished";
             long cpuWork = 0;
             var watch = Stopwatch.StartNew();
@@ -43,8 +44,13 @@ public static class Benchmark
             Verdict? Check()
             {
                 progress(watch.Elapsed / Length);
-                if (stats.Read().GpuTemp is { } t) maxTemp = Math.Max(maxTemp ?? 0, t);
-                return token.IsCancellationRequested ? Verdict.Stopped : maxTemp >= 88 ? Verdict.TooHot : null;
+                if (stats.Read().GpuTemp is { } t)
+                {
+                    maxTemp = Math.Max(maxTemp ?? 0, t);
+                    // Laptop GPUs hold themselves at 87 °C and touch 88 °C while they do, so only staying there counts as too hot.
+                    hotFrom = t < 88 ? null : hotFrom ?? watch.Elapsed;
+                }
+                return token.IsCancellationRequested ? Verdict.Stopped : watch.Elapsed - hotFrom > TimeSpan.FromSeconds(5) ? Verdict.TooHot : null;
             }
             try
             {
