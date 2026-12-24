@@ -396,7 +396,7 @@ Check(Updates.Parse(release, new Version(1, 0, 12)) == null, "no update when alr
 Check(Updates.Parse(release.Replace("Lowballing-coding/Optimiser/releases", "someone/else/releases"), new Version(1, 0, 9)) == null,
     "ignores a download from anywhere else");
 
-// RGB: Optimiser only talks to lighting apps on this PC and only loads G HUB's DLL from Program Files.
+// RGB: Optimiser only talks to lighting apps on this PC.
 Check(SteelSeries.Address("""{"address": "127.0.0.1:51248", "encryptedAddress": "127.0.0.1:51249"}""") == "http://127.0.0.1:51248/"
       && SteelSeries.Address("""{"address": "example.com:80"}""") == null && SteelSeries.Address("half wr") == null,
       "uses GameSense's address only if it's on this PC");
@@ -406,19 +406,13 @@ Check(Rgb.RainbowAt(0) == System.Windows.Media.Color.FromRgb(255, 0, 0) && Rgb.R
       "the rainbow goes round the colour wheel every 10 seconds");
 Check(Rgb.SweepAt(0, 0.7) == Rgb.SweepAt(1000, 1) && Rgb.SweepAt(0, 0) == Rgb.SweepAt(0, 1) && Rgb.SweepAt(0, 0) != Rgb.SweepAt(0, 0.5),
       "the sweep is one rainbow across, moving left to right");
-var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-Check(Logitech.InProgramFiles(Path.Combine(programFiles, @"LGHUB\sdks\sdk_legacy_led_x64.dll"))
-      && !Logitech.InProgramFiles(@"C:\Users\Public\sdk_legacy_led_x64.dll")
-      && !Logitech.InProgramFiles(Path.Combine(programFiles, @"..\Users\Public\x.dll"))
-      && !Logitech.InProgramFiles(programFiles + @"Evil\x.dll"),
-      "only loads the Logitech DLL from Program Files");
 var startMenu = StartMenu.Apps();
 Console.WriteLine($"{startMenu.Count} Start menu apps, e.g. {string.Join(", ", startMenu.Take(3))}");
 Check(startMenu.All(a => a.Name != "" && a.AppId != ""), "reads the Start menu without PowerShell");
 var rgbApps = Rgb.Match([("SteelSeries GG", "a"), ("Logitech G HUB Uninstall", "b"), ("Logitech G HUB", "c"), ("Notepad", "d"),
                          ("Wootility", "e\""), ("Wootility", "e")], [Rgb.RedragonBoard]);
 Check(rgbApps.Select(a => a.Name).SequenceEqual(["SteelSeries GG", "Logitech G HUB", "Wootility", "Redragon K530 Pro"])
-      && rgbApps[1] is { Open: @"shell:AppsFolder\c", Lighting: Logitech } && rgbApps[3] is { Open: null, Lighting: Redragon }
+      && rgbApps[1] is { Open: @"shell:AppsFolder\c", Lighting: null } && rgbApps[3] is { Open: null, Lighting: Redragon }
       && rgbApps[2] is { Open: @"shell:AppsFolder\e", Lighting: null },
       "finds RGB apps in the Start menu, and ones Optimiser can reach that aren't in it");
 var redragon = Rgb.Match([("K530RGB Pro Firmware", @"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Redragon K530RGB Pro\Old\Update.exe"),
@@ -464,7 +458,10 @@ Check(Refused(1, 0x0B) && Refused(1, 0x0C) && Refused(14, 4) && Refused(3, 0) &&
 var ggSweep = SteelSeries.SweepFrame(x => Rgb.SweepAt(0, x));
 Check(ggSweep["bitmap"] is int[][] { Length: 132 } picture && picture[0].SequenceEqual([255, 0, 0]) && picture[22].SequenceEqual(picture[0]) && !picture[11].SequenceEqual(picture[0])
       && SteelSeries.Handlers(true).Skip(1).All(h => ggSweep.ContainsKey(h["context-frame-key"]))
-      && SteelSeries.Handlers(true)[^1]["context-frame-key"] == "place23" && SteelSeries.Handlers(false).All(h => h["context-frame-key"] == "colour"),
+      && SteelSeries.Handlers(true)[^1]["context-frame-key"] == "place23" && SteelSeries.Handlers(false)[^1]["device-type"] == "rgb-composite-zones"
+      && SteelSeries.BarFrame(x => Rgb.SweepAt(0, x))["colors"] is int[][] { Length: 35 } ggBar && ggBar[0].SequenceEqual(picture[0]) && !ggBar[17].SequenceEqual(ggBar[0])
+      && SteelSeries.BarScript.Count(c => c == '(') == SteelSeries.BarScript.Count(c => c == ')') && SteelSeries.BarScript.Contains("(list one: two:") && SteelSeries.BarScript.Contains(" thirty-five:)")
+      && SteelSeries.Handlers(false).All(h => h["context-frame-key"] == "colour"),
       "GG's sweep gives every column of keys and every zone of the light bar its own colour");
 Check(new[] { "SteelSeriesGG", "SteelSeriesEngine", "steelseriesprism", "LEDKeeper2" }.All(SteelSeries.Drives) && !SteelSeries.Drives("Optimiser"),
       "leaves the laptop's lights to GG or Mystic Light while either is running");
