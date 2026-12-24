@@ -432,6 +432,9 @@
             <Border x:Name="Details" Grid.Column="2" Background="{StaticResource Rail}">
               <DockPanel Margin="26,24,26,24">
                 <Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" Margin="0,16,0,0" Content="{Binding Action}" IsEnabled="{Binding CanAct}" Click="OnDetailsButton" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" Margin="0,16,0,0" Content="Test it in my games" Click="OnTestSwitch"
+                        Visibility="{Binding CanTest, Converter={StaticResource Vis}}"
+                        ToolTip="Optimiser flips this between your normal gaming sessions and works out whether it makes them faster. It takes 12 sessions of 5 minutes or more in one game, then goes back to how it is now." />
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <StackPanel>
                     <TextBlock Text="{Binding Name}" Style="{StaticResource Figure}" FontSize="20" TextWrapping="Wrap" />
@@ -471,7 +474,7 @@
             <TextBlock x:Name="GameHint" Style="{StaticResource PageSub}" />
           </StackPanel>
         </DockPanel>
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <ScrollViewer x:Name="GamesScroll" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,0,32,28">
           <TextBlock Style="{StaticResource Hint}" MaxWidth="780" HorizontalAlignment="Left" Margin="0"
                      Text="Optimiser finds your Steam, Epic, EA, Ubisoft and GOG games by itself. While one is running it switches on the gaming profile from the Optimisations page, and puts your normal settings back when the game closes. Turn a game's switch off if you don't want the gaming profile for it." />
@@ -660,6 +663,33 @@
                         <TextBlock Text="{Binding Game}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Flag}" Foreground="{StaticResource Warn}" FontSize="12.5" Margin="0,3,0,0" TextWrapping="Wrap"
                                    Visibility="{Binding HasFlag, Converter={StaticResource Vis}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- One switch flipped between real sessions -->
+          <Border Style="{StaticResource Panel}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="TrialStop" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Stop the test" VerticalAlignment="Top" Margin="20,0,0,0" Click="OnStopTest"
+                        ToolTip="Puts the switch back how it was and keeps what's been learnt so far" />
+                <StackPanel>
+                  <TextBlock x:Name="TrialTitle" Style="{StaticResource PanelTitle}" Margin="0" />
+                  <TextBlock x:Name="TrialNote" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,14" MaxWidth="620" HorizontalAlignment="Left" LineHeight="19" />
+                </StackPanel>
+              </DockPanel>
+              <ItemsControl x:Name="TrialList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,12">
+                      <TextBlock DockPanel.Dock="Left" Width="100" Text="{Binding Verdict}" FontWeight="SemiBold" />
+                      <StackPanel>
+                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Switch, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" in " /><Run Text="{Binding Game, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,3,0,0" />
                       </StackPanel>
                     </DockPanel>
                   </DataTemplate>

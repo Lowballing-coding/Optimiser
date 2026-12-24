@@ -863,6 +863,40 @@ var evening = Enumerable.Range(0, 8).Select(i => five[0] with { Time = monday.Ad
 Check(Coach.Sittings([.. evening, five[0] with { Time = monday.AddHours(5) }]) is [(_, 1, 0), .., (_, 8, 3), (_, 1, 0)], "a break of half an hour starts a new sitting");
 Check(Coach.WhenBest(evening).Count == 0 && Coach.WhenBest([.. evening, .. evening.Select(m => m with { Time = m.Time.AddDays(1) })]) is [var fade] && fade.Contains("100% of 8 matches") && fade.EndsWith("fourth."),
       "the coach says when you win less, once there are enough matches");
+var calm = new Reading(70, 90, 1500, 1800, 100, 125, 4, 8, 40, 16, 32, true, false, 100, Stats.SwPowerCap, 130, 2300, 4);
+// Results against ping, FPS and heat: silent until there's enough, and luck isn't called a cause.
+List<Played> Pinged(int count, int bad, Func<int, bool> won) => [.. Enumerable.Range(0, count).Select(i => five[0] with { Time = monday.AddDays(i), Goals = null, Ping = i < bad ? 70 : 20, Won = won(i) })];
+Check(Coach.WhenBest(Pinged(24, 9, i => i >= 9)).Count == 0
+      && Coach.WhenBest(Pinged(30, 12, i => i >= 12)) is [var pinged] && pinged.Contains("0% of 12 matches") && pinged.EndsWith("the ping is worth fixing.")
+      && Coach.WhenBest(Pinged(30, 12, i => i % 2 == 0)) is [var lucky] && lucky.EndsWith("don't blame the ping."), "the coach only blames the ping when it's more than luck");
+Check(Coach.With(five[0], [new(monday, calm, 240, 20), new(monday, calm with { GpuTemp = 80 }, 260, null)]) is { Fps: 250, Ping: 20, Heat: 75 } && Coach.With(five[0], []) is { Fps: null, Heat: null },
+      "a match keeps how the laptop was doing");
+
+// Saved replays: read by the bundled reader, and opened in the game only when no match is on.
+var replay = Replays.Read(Path.Combine(AppContext.BaseDirectory, "rumble.replay"));
+Check(replay is { Error: null, Size: 3, Blue: 5, Orange: 2, Goals: [{ Frame: 441, Clock: 285, Team: 1, Player: "Cakeboss" }, ..] } && replay.Goals.Count == 7
+      && replay.Players.Single(p => p.Name == "SilentWarrior") is { Team: 0 } silent && Math.Abs(silent.Behind / silent.Seconds - 0.694) < 0.01, "a replay's goals and time behind the ball");
+var fromYou = new ReplayRow(replay, "76561198041729340"); // an Orange player
+Check(fromYou.Title.StartsWith("2-5, ") && fromYou.Behind.StartsWith("Behind the ball: you 69%") && fromYou.Goals[0] is { Ours: true, Label: "4:45 yours" }, "shown from your own side");
+File.WriteAllText(Path.Combine(temp, "broken.replay"), "not a replay");
+Check(Replays.Read(Path.Combine(temp, "broken.replay")).Error != null && new ReplayRow(Replays.Read(Path.Combine(temp, "broken.replay")), null).Goals.Count == 0, "a file that isn't a replay says so");
+var gate = new ReplayGate();
+JsonObject State(bool on) => new() { ["Game"] = new JsonObject { ["bReplay"] = on } };
+gate.On("UpdateState", State(false));
+gate.On("UpdateState", State(true)); // the replay of a goal
+Check(gate.Busy && gate.Open == null, "a goal's replay in a match isn't a saved one");
+gate.On("MatchDestroyed", []);
+Check(!gate.Busy, "leaving the match frees it");
+gate.Asked = "a";
+gate.On("MatchCreated", []);
+gate.On("ReplayCreated", []);
+gate.On("UpdateState", State(true));
+Check(gate is { Busy: false, Open: "a", Asked: null }, "the replay asked for is open");
+gate.On("MatchDestroyed", []);
+gate.On("MatchCreated", []);
+Check(gate is { Busy: true, Open: null }, "and a match after it closes the gate");
+Check(Coach.Jump("a", 100).Result != null, "nothing is sent without the game");
+
 Check(Coach.PlayerId("Log: Command line: -AUTH_TYPE=x -epicuserid=abcdef1234 -epiclocale=en") == "abcdef1234" && Coach.PlayerId("nothing") == null && Coach.PlayerId(null) == null,
       "your player id comes from the game's log");
 Check(Coach.IsOn("Port=49123\r\nPacketSendRate=10\r\n") && !Coach.IsOn("; PacketSendRate=10\nPacketSendRate=0") && !Coach.IsOn(null), "the Stats API is on only with a send rate");
@@ -1030,7 +1064,6 @@ Check(Throws(() => new NvProfiles().Dispose()), "a PC without an Nvidia driver s
 // Stutter finder: which frames count, and what gets the blame.
 Check(Stutters.Long([.. Enumerable.Repeat(8.0, 50), 90, 300, 1500]).SequenceEqual([90, 300]) && Stutters.Long([.. Enumerable.Repeat(80.0, 50)]).Count == 0,
       "long frames stand out from the ones around them, and a slow game isn't all stutters");
-var calm = new Reading(70, 90, 1500, 1800, 100, 125, 4, 8, 40, 16, 32, true, false, 100, Stats.SwPowerCap, 130, 2300, 4);
 Check(Stutters.Cause([calm], "chrome", 12, true).Contains("shaders") && Stutters.Cause([calm], "chrome", 12, false).StartsWith("chrome")
       && Stutters.Cause([calm, calm with { VramUsedGb = 7.9 }], "chrome", 1, false).Contains("memory") && Stutters.Cause([calm with { CpuLoad = 97 }], null, 0, false).Contains("CPU was full")
       && Stutters.Cause([calm with { GpuLimits = Stats.HwThermalSlowdown }], null, 0, false).StartsWith("Heat") && Stutters.Cause([calm], null, 0, false).Contains("the game itself")
@@ -1040,6 +1073,31 @@ Check(stutterRows is [{ Game: "B", Count: "1 big, 1 small", Worst: 300 }, { Game
 Check(Heat.Usage(new() { [1] = ("a", TimeSpan.Zero), [2] = ("a", TimeSpan.Zero), [3] = ("b", TimeSpan.Zero) },
           new() { [1] = ("a", TimeSpan.FromSeconds(1)), [2] = ("a", TimeSpan.FromSeconds(1)), [3] = ("b", TimeSpan.FromSeconds(1)), [4] = ("c", TimeSpan.FromSeconds(9)) }, TimeSpan.FromSeconds(1))
       is [{ Name: "a" }, { Name: "b" }], "a program's processes are added up");
+
+// Testing a switch across sessions, with a pretend one.
+List<TestRun> Runs(double[] on, double[] off) => [.. on.Select(a => new TestRun("G", a, true)), .. off.Select(a => new TestRun("G", a, false)), new("Other", 500, true)];
+Check(SwitchTest.Judge(Runs([110, 111, 109, 112, 110, 111], [100, 101, 99, 100, 102, 100])) is ("Faster", var faster) && faster.StartsWith("10")
+      && SwitchTest.Judge(Runs([100, 101, 99], [110, 111, 109])).Verdict == "Slower" && SwitchTest.Judge(Runs([100, 120, 90], [105, 95, 112])).Verdict == "Can't tell"
+      && SwitchTest.Judge(Runs([100, 101], [110, 111, 109])).Detail.StartsWith("Not enough"), "a switch test's verdict");
+var pretend = false;
+var flips = "";
+Optimisation[] switches = [new() { Name = "Pretend", Description = "", Group = "", IsOn = () => pretend, TurnOn = () => { pretend = true; flips += "1"; }, TurnOff = () => { pretend = false; flips += "0"; } }];
+FpsSession Played(double average, int seconds = 600) => new("G", DateTime.Now, seconds, average, 200, null, null, true, [], 1);
+SwitchTest.Start(switches[0]);
+SwitchTest.Add([Played(50, 60)], false, switches);
+SwitchTest.Add([Played(50)], true, switches);
+Check(SwitchTest.Current()!.Runs.Count == 0 && flips == "", "short sessions and ones on battery don't count");
+TrialResult? trialResult = null;
+for (var i = 0; i < SwitchTest.Sessions; i++)
+{
+    Check(trialResult == null && SwitchTest.Current()!.Runs.Count(r => r.On) is >= 0 and <= 6, "the test goes on");
+    trialResult = SwitchTest.Add([Played(pretend ? 110 + i % 3 : 100 + i % 3)], false, switches);
+}
+Check(trialResult is { Verdict: "Faster", Game: "G" } && trialResult.Detail.Contains("6 sessions on, 6 off") && flips == "101010" && !pretend && SwitchTest.Current() == null && SwitchTest.Results().Count == 1,
+      "12 sessions, off, on, on, off, then the switch goes back how it was");
+SwitchTest.Start(switches[0]);
+SwitchTest.Add([Played(100)], false, switches);
+Check(pretend && SwitchTest.Stop(switches)?.Verdict == "Can't tell" && !pretend && SwitchTest.Current() == null, "stopping early puts it back too");
 
 // Game settings check, on the lines the games write.
 Check(GameCheck.CallOfDuty("""

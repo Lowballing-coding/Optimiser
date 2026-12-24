@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Optimiser\Optimiser.csproj" />
+    <None Include="rumble.replay" CopyToOutputDirectory="PreserveNewest" /> <!-- from boxcars' own tests, MIT -->
   </ItemGroup>
 
 </Project>

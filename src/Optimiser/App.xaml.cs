@@ -251,9 +251,25 @@ public partial class App : Application
     {
         try
         {
-            foreach (var session in Fps.Update(Watcher?.Playing ?? [], Watcher?.ProfileOn == true)) Fps.Save(session);
+            var closed = Fps.Update(Watcher?.Playing ?? [], Watcher?.ProfileOn == true);
+            foreach (var session in closed) Fps.Save(session);
+            if (closed.Count > 0 && SwitchTest.Current() != null) Task.Run(() => AddToTest(closed));
         }
         catch { } // a full registry: the session isn't kept
+    }
+
+    static void AddToTest(List<FpsSession> closed)
+    {
+        try
+        {
+            var result = SwitchTest.Add(closed, Stats.OnBattery(), Tweaks.All(Backup));
+            Current.Dispatcher.InvokeAsync(() =>
+            {
+                if (result != null) Notify($"Test finished. {result.Switch}: {result.Verdict.ToLowerInvariant()}. The Stats page has the details.");
+                GamesChanged?.Invoke();
+            });
+        }
+        catch (Exception e) { Current.Dispatcher.InvokeAsync(() => Notify($"Couldn't flip the switch being tested: {e.Message}", Forms.ToolTipIcon.Warning)); }
     }
 
     // Watcher first, so a WMI failure doesn't save a mode that isn't working. Runs off the UI thread: turning

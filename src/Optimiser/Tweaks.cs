@@ -32,7 +32,7 @@ public static class Tweaks
     public const string WindowsSettings = "Windows settings";
     public const string GpuTweakName = "Run games on the dedicated GPU";
     public const string StartupGroup = "Apps that start with Windows";
-    public const string QuietName = "Quiet profile on the desktop";
+    public const string QuietName = "Quiet profile on the desktop", DesktopRateName = "Full refresh rate only while gaming", MouseName = "Turn off mouse acceleration";
     const string RefreshRateName = "Full refresh rate", SavedRates = "RefreshRatesBefore";
     const string WindowedGames = "Optimisations for windowed games", DirectXGlobal = "DirectXUserGlobalSettings";
     const string Mouse = @"HKEY_CURRENT_USER\Control Panel\Mouse";
@@ -72,7 +72,7 @@ public static class Tweaks
         Background(WhileGaming),
         new()
         {
-            Name = "Full refresh rate only while gaming",
+            Name = DesktopRateName,
             Short = "A slower screen on the desktop, so it runs cooler",
             Group = WhileGaming,
             Description = "Runs the screen at its lowest refresh rate on the desktop and switches to its fastest while a game "
@@ -195,7 +195,7 @@ public static class Tweaks
                 RegistryValueKind.String),
             TurnOff = () => backup.Undo(WindowedGames),
         },
-        RegistryTweak(backup, "Turn off mouse acceleration", WindowsSettings,
+        RegistryTweak(backup, MouseName, WindowsSettings,
             "Windows moves the pointer further when you move the mouse quickly (\"Enhance pointer precision\"), so the same "
             + "hand movement can turn a different amount in a game. Off makes aiming with a mouse consistent.",
             [(Mouse, "MouseSpeed", "0"), (Mouse, "MouseThreshold1", "0"), (Mouse, "MouseThreshold2", "0")],

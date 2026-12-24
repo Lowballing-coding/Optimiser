@@ -32,6 +32,7 @@ public record Row(Optimisation Item, bool On, bool CanSwitch, string? Note)
     public string Action => IsSwitch ? SwitchTip : ButtonText ?? "";
     public bool CanAct => IsSwitch ? CanSwitch : HasButton;
     public bool Picked { get; init; }
+    public bool CanTest => CanSwitch && SwitchTest.CanTest(Item);
     public string SwitchTip => !CanSwitch ? "Already set this way in Windows" : On ? "Turn off and put back the original" : "Turn on";
 }
 
@@ -437,7 +438,8 @@ public partial class MainWindow : Window
         var alreadyInWindows = o.UsesBackup && on && !App.Backup.Owns(o.Name);
         bool changedThisSession;
         lock (App.RestartNeeded) changedThisSession = App.RestartNeeded.Contains(o.Name);
-        var note = alreadyInWindows ? "Already set in Windows"
+        var note = SwitchTest.Current()?.Switch == o.Name ? "Being tested in your games"
+                 : alreadyInWindows ? "Already set in Windows"
                  : o.NeedsRestart && changedThisSession ? "Restart to finish"
                  : o.NeedsRestart ? "Needs a restart"
                  : null;
@@ -480,6 +482,35 @@ public partial class MainWindow : Window
         var row = (Row)Details.DataContext;
         if (row.IsSwitch) await Switch(row.Item, !row.On);
         else OnRowButton(sender, e);
+    }
+
+    async void OnTestSwitch(object sender, RoutedEventArgs e)
+    {
+        var row = (Row)Details.DataContext;
+        if (SwitchTest.Current() is { } trial)
+        {
+            StatusText.Text = $"\"{trial.Switch}\" is being tested already. Stop that on the Stats page first.";
+            return;
+        }
+        if (await Change("Starting the test…", () => SwitchTest.Start(row.Item), $"Testing \"{row.Name}\". Play as normal, and the Stats page shows how it's going.")) ShowTrial(SwitchTest.Current(), SwitchTest.Results());
+    }
+
+    async void OnStopTest(object sender, RoutedEventArgs e)
+    {
+        if (sample) return;
+        await Change("Stopping the test…", () => SwitchTest.Stop(Tweaks.All(App.Backup)), "Test stopped, and the switch is back how it was.");
+        ShowTrial(SwitchTest.Current(), SwitchTest.Results());
+    }
+
+    void ShowTrial(SwitchTrial? trial, List<TrialResult> results)
+    {
+        TrialTitle.Text = trial == null ? "Test a switch in your games" : $"Testing: {trial.Switch}";
+        TrialStop.Visibility = trial == null ? Visibility.Collapsed : Visibility.Visible;
+        var main = trial == null ? [] : SwitchTest.Main(trial.Runs);
+        TrialNote.Text = trial == null ? "Pick a switch on the Optimisations page and press \"Test it in my games\". It's flipped between your normal sessions, then you're told whether it made them faster, slower, or whether there's no telling."
+            : $"{main.Count} of {SwitchTest.Sessions} sessions{(main.Count > 0 ? $" in {main[0].Game}" : "")}. Play as normal: each one of 5 minutes or more counts, plugged in, in the game you play most. "
+              + "An FPS limit hides any difference, so take that off until it's done.";
+        TrialList.ItemsSource = results;
     }
 
     // Runs a change off the UI thread (restore points and services can take a while), then redraws.
@@ -763,6 +794,7 @@ public partial class MainWindow : Window
         TrendList.ItemsSource = TrendRow.From(Fps.Trend());
         Trends.Visibility = ((List<TrendRow>)TrendList.ItemsSource).Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowStutters(Stutters.All());
+        ShowTrial(SwitchTest.Current(), SwitchTest.Results());
         var history = Fps.History();
         var rows = history.Select((s, i) => new SessionRow(s, history.Skip(i + 1).FirstOrDefault(b => b.Game == s.Game))).ToList();
         SessionList.ItemsSource = rows;
@@ -1233,6 +1265,8 @@ public partial class MainWindow : Window
         var failed = new List<string>();
         await Change("Undoing everything…", () =>
         {
+            try { SwitchTest.Stop(Tweaks.All(App.Backup)); } // or it would flip its switch again after the next game
+            catch (Exception ex) { failed.Add($"The switch being tested ({ex.Message})"); }
             foreach (var t in tweaks)
             {
                 try { Undo(t); }
@@ -1440,6 +1474,7 @@ public partial class MainWindow : Window
             png.Save(file);
         }
         if (Taskbar.GetId(new WindowInteropHelper(this).Handle) != Taskbar.AppId) Environment.Exit(3); // CI fails the run
+        if (!Replays.Works()) Environment.Exit(4); // the same if replay.dll didn't get into the exe
         sample = true;
         LaptopDrawing.ShowSample();
         ShowSummary(true, true, 3);
@@ -1488,6 +1523,8 @@ public partial class MainWindow : Window
         ShowGameExtras([.. GameCheck.CallOfDuty("FSRFrameInterpolation:0.0 = \"true\"\nBrightness:0.0 = \"0.500000\"")],
             [new("chrome.exe", "Google Chrome", Quieten.Slow), new("OneDrive.exe", "Microsoft OneDrive", Quieten.Pause), new("Discord.exe", "Discord", Quieten.Leave)]);
         await Save("Games with a list");
+        GamesScroll.ScrollToEnd();
+        await Save("Games further down");
         statsTimer.Stop(); // keeps the made-up session below on screen
         StatsNav.IsChecked = true;
         var before = played with { Start = new(2026, 10, 11, 20, 2, 0), Seconds = 2700, Average = 112.3, Low1 = 71.0, Profile = false };
@@ -1500,11 +1537,16 @@ public partial class MainWindow : Window
         Trends.Visibility = Visibility.Visible;
         ShowStutters([.. new[] { 412, 260, 96, 88 }.Select(ms => new Stutter(played.Start, "Call of Duty", ms, "New shaders were being built")),
             new(played.Start, "Rocket League", 240, "chrome was busy in the background"), new(played.Start, "Cyberpunk 2077", 110, "Heat was slowing the graphics card")]);
+        ShowTrial(new("Best performance power mode", true, played.Start, [.. Enumerable.Repeat(new TestRun("Call of Duty", 140, true), 5)]),
+            [new("High priority for games", "Cyberpunk 2077", "Can't tell", "If it makes a difference, it's less than about 3%, which is within the usual ups and downs. 6 sessions on, 6 off.", played.Start),
+             new("Extreme Performance while gaming", "Call of Duty", "Faster", "11.2% more FPS with it on, give or take (7.9 to 14.6%). 6 sessions on, 6 off.", played.Start)]);
         BenchRun bench = new(played.Start, 1904, 2210, 1641, 79, "Finished", ["Game Mode", "Hardware-accelerated GPU scheduling"]);
         BenchList.ItemsSource = new[] { new BenchRow(bench, bench with { Score = 1851, Gpu = 2150, Cpu = 1594, On = ["Game Mode"] }) };
         UpdateLayout(); // the chart needs its width before it can draw the hover
         FpsChart.Hover(0.62);
         await Save("Stats with a game");
+        StatsScroll.ScrollToVerticalOffset(StutterPart.TranslatePoint(new(0, -260), (UIElement)StatsScroll.Content).Y);
+        await Save("Stats switch test and stutters");
         StatsScroll.ScrollToEnd();
         await Save("Stats further down");
         StatsScroll.ScrollToHome();
@@ -1546,6 +1588,8 @@ public partial class MainWindow : Window
         await Save("Shot Trainer practice further down");
         ShotTrainer.ShowCoachSample();
         await Save("Shot Trainer coach");
+        ShotTrainer.OtherTabs.ScrollToVerticalOffset(ShotTrainer.ReplayList.TranslatePoint(new(0, -60), (UIElement)ShotTrainer.OtherTabs.Content).Y);
+        await Save("Shot Trainer coach replays");
         ShotTrainer.OtherTabs.ScrollToEnd();
         await Save("Shot Trainer coach further down");
         ShotTrainer.ShowLibrarySample();

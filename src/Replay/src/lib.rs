@@ -104,7 +104,7 @@ pub fn summary(data: &[u8]) -> Result<Value, String> {
             "Player": scored(*n, "PlayerName").and_then(|v| v.as_string().map(str::to_owned)).unwrap_or_default(),
         })).collect::<Vec<_>>(),
         "Players": players.values().filter(|p| p.seconds > 0.0).map(|p| json!({
-            "Name": p.name, "Id": p.id, "Team": p.team.and_then(|t| teams.get(&t)), "Seconds": p.seconds, "Behind": p.behind,
+            "Name": p.name, "Id": p.id, "Team": p.team.and_then(|t| teams.get(&t).copied()).unwrap_or(-1), "Seconds": p.seconds, "Behind": p.behind,
         })).collect::<Vec<_>>(),
     }))
 }

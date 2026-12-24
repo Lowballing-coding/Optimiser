@@ -25,9 +25,11 @@ public record Goal(bool Ours, string Clock, bool Late, int Since, string? Why = 
         Away = "You hadn't touched the ball for a while", Own = "It went in off you", Other = "Your teammate was the last to touch it";
 }
 
-// One online match: yours, and everyone else's added together. Matches saved before Turns were counted have none.
+// One online match: yours, and everyone else's added together. Matches saved before Turns were counted have none. Fps, Ping
+// and Heat (the GPU's temperature) are the averages while it was on.
 public record Played(DateTime Time, int Size, bool Won, int For, int Against, Tally Me, Tally Others,
-    int Playlist = 0, int TeamTurns = 0, int KickoffsWon = 0, int KickoffsLost = 0, List<Goal>? Goals = null)
+    int Playlist = 0, int TeamTurns = 0, int KickoffsWon = 0, int KickoffsLost = 0, List<Goal>? Goals = null,
+    double? Fps = null, double? Ping = null, double? Heat = null)
 {
     [JsonIgnore] public string Result => $"{(Won ? "Won" : "Lost")} {For}-{Against}";
     [JsonIgnore] public string Info => $"Goals {Me.Goals}, shots {Me.Shots}, saves {Me.Saves}, aerials {Me.Aerials}, {Size}v{Size}, {Time:d MMM, HH:mm}";
@@ -46,8 +48,9 @@ public record Compared(string Lesson, string What, double Mine, double Theirs, s
 }
 
 // Learns from real online matches through Rocket League's own Stats API (rocketleague.com/developer/stats-api): the game
-// sends live stats to programs on this PC over a local socket, anti-cheat on or not. This only listens to it; it never
-// touches the game itself or sends it anything.
+// sends live stats to programs on this PC over a local socket, anti-cheat on or not. This listens to it and never touches the
+// game itself. The only thing it sends is what Peter approved (2026-12-24): opening a saved replay and skipping to a moment in it,
+// when you press the button and never during a match.
 public static class Coach
 {
     public const string MatchesSetting = "RocketLeagueMatches";
@@ -79,7 +82,10 @@ public static class Coach
                 {
                     using var game = new TcpClient();
                     await game.ConnectAsync(IPAddress.Loopback, Port);
-                    if (PlayerId(Bakkes.ReadShared(GameLog)) is { } me) await Follow(game.GetStream(), me, Save);
+                    if (PlayerId(Bakkes.ReadShared(GameLog)) is not { } me) { await Task.Delay(5000); continue; }
+                    (gate, live, liveSince) = (new(), game.GetStream(), Environment.TickCount64);
+                    try { await Follow(game.GetStream(), me, m => Save(With(m, Stutters.Last(TimeSpan.FromMinutes(6))))); }
+                    finally { live = null; }
                 }
                 catch (Exception e) when (e is SocketException or IOException or JsonException) { }
                 await Task.Delay(5000);
@@ -88,8 +94,55 @@ public static class Coach
         finally { watching = 0; }
     }
 
+    static volatile Stream? live; // the connection to the game, while there is one
+    static long liveSince;
+    static ReplayGate gate = new();
+
+    // How the laptop was doing during the match.
+    public static Played With(Played match, List<Moment> moments) => match with
+    {
+        Fps = Round(moments.Average(m => m.Fps)), Ping = Round(moments.Average(m => m.Ping)), Heat = Round(moments.Average(m => m.Reading.GpuTemp)),
+    };
+    static double? Round(double? value) => value is { } v ? Math.Round(v, 1) : null;
+
+    // Opens a saved replay in the game a few seconds before a moment in it, or skips to it if it's already open. Returns what
+    // went wrong, if anything did.
+    public static async Task<string?> Jump(string replay, int frame)
+    {
+        if (live is not { } game || Environment.TickCount64 - liveSince < 2000) // long enough to have heard if a match is on
+            return SwitchedOn ? "Open Rocket League first, then press it again from the main menu." : "Rocket League's Stats API is off, so Optimiser can't reach the game.";
+        async Task<bool> Opened()
+        {
+            for (var i = 0; i < 24 && gate.Open != replay; i++) await Task.Delay(500);
+            return gate.Open == replay;
+        }
+        if (gate.Open != replay)
+        {
+            if (gate.Busy) return "Finish what you're in first. Replays only open from the main menu.";
+            gate.Asked = replay;
+            await Send(game, "LoadReplay", new JsonObject { ["Path"] = replay });
+            if (!await Opened())
+            {
+                // The game takes a file's path or its name. Once anything else has started, it isn't asked again.
+                if (!gate.Busy) await Send(game, "LoadReplay", new JsonObject { ["FileName"] = Path.GetFileNameWithoutExtension(replay) });
+                if (gate.Busy || !await Opened())
+                {
+                    gate.Asked = null;
+                    return "Rocket League didn't open that replay. You can still open it in the game, under Match History.";
+                }
+            }
+            await Task.Delay(1500); // it starts playing first
+        }
+        if (gate.Open != replay) return null; // left it meanwhile
+        await Send(game, "SeekReplay", new JsonObject { ["Frame"] = Math.Max(0, frame - 5 * 30) }); // replays have 30 frames a second
+        return null;
+    }
+
+    static async Task Send(Stream game, string command, JsonObject data) =>
+        await game.WriteAsync(System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["Command"] = command, ["Data"] = data }.ToJsonString() + "\n"));
+
     public static readonly string Game = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Rocket League", "TAGame");
-    static string GameLog => Path.Combine(Game, "Logs", "Launch.log");
+    public static string GameLog => Path.Combine(Game, "Logs", "Launch.log");
 
     // The Stats API doesn't say which player is you, but Epic starts the game with your player id.
     public static string? PlayerId(string? log) => Regex.Match(log ?? "", @"-epicuserid=(\w{8,})") is { Success: true } m ? m.Groups[1].Value : null;
@@ -108,6 +161,7 @@ public static class Coach
             try
             {
                 var data = message?["Data"] is JsonValue text ? JsonNode.Parse(text.GetValue<string>()) : message?["Data"];
+                if (data is JsonObject seen) gate.On(message!["Event"]?.ToString(), seen);
                 if (data is JsonObject d && match.On(message!["Event"]?.ToString(), d, Environment.TickCount64 / 1000.0) is { } played) save(played);
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException) { } // not the shape it should be: skip it
@@ -206,6 +260,13 @@ public static class Coach
         Tell("In your first four matches of a sitting", m => m.Place <= 4, "from the fifth on", m => m.Place > 4, "Take a break of half an hour after the fourth.");
         Tell("Normally", m => m.Losses < 2, "straight after two losses in a row", m => m.Losses >= 2, "That's when to take ten minutes away.");
 
+        tips.AddRange(new[]
+        {
+            Matters(matches, m => m.Ping, usual => p => p >= usual + 15, "your ping is well up", "ping"),
+            Matters(matches, m => m.Fps, usual => f => f <= usual * 0.85, "the game runs slower than usual", "FPS"),
+            Matters(matches, m => m.Heat, _ => t => t >= 84, "the graphics card is hot (84 °C or more)", "heat"),
+        }.OfType<string>());
+
         var goals = matches.SelectMany(m => m.Goals ?? []).ToList();
         var against = goals.Where(g => !g.Ours).ToList();
         if (against.Count >= 2 * Enough)
@@ -218,6 +279,21 @@ public static class Coach
                 tips.Add($"{quick} of the {next.Count} you let in after an earlier goal came within 30 seconds of the kickoff. Play it simple and safe until things settle.");
         }
         return tips;
+    }
+
+    // Whether you win less when the laptop or the line is having a bad time. Says nothing before there are 10 matches on each
+    // side, and doesn't call a difference real unless it's bigger than luck usually makes (two standard errors).
+    static string? Matters(List<Played> matches, Func<Played, double?> number, Func<double, Func<double, bool>> badly, string when, string what)
+    {
+        var known = matches.Where(m => number(m) != null).ToList();
+        if (known.Count < 20) return null;
+        var bad = badly(known.Select(m => number(m)!.Value).Order().ElementAt(known.Count / 2));
+        var (a, b) = (known.Where(m => bad(number(m)!.Value)).ToList(), known.Where(m => !bad(number(m)!.Value)).ToList());
+        if (a.Count < 10 || b.Count < 10) return null;
+        double worse = a.Average(m => m.Won ? 1.0 : 0), normal = b.Average(m => m.Won ? 1.0 : 0), all = known.Average(m => m.Won ? 1.0 : 0);
+        var luck = 2 * Math.Sqrt(all * (1 - all) * (1.0 / a.Count + 1.0 / b.Count));
+        var numbers = $"When {when} you win {worse:0%} of {a.Count} matches, against {normal:0%} of {b.Count} otherwise.";
+        return normal - worse > luck ? $"{numbers} That's more than luck usually makes, so the {what} is worth fixing." : $"{numbers} That's within luck, so don't blame the {what}.";
     }
 
     // Each match's place in its sitting (matches with under half an hour between them), and the losses in a row before it.

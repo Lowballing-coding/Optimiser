@@ -604,6 +604,32 @@
                                  Text="Rocket League says who touched the ball, not where the cars were, so take these as a good guess and let the replay settle it. Save the replay from the menu at the end of the match, because it isn't kept for long." />
                     </StackPanel>
                   </Border>
+                  <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                      <TextBlock Text="Your saved replays" Style="{StaticResource PanelTitle}" />
+                      <ItemsControl x:Name="ReplayList">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Margin="0,0,0,16">
+                              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                              <TextBlock Text="{Binding Behind}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,3,0,0" />
+                              <ItemsControl ItemsSource="{Binding Goals}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="{Binding Label}" Padding="12,6" Margin="0,8,8,0" Click="OnReplayGoal"
+                                            ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}" />
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock x:Name="ReplayState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                      <TextBlock x:Name="ReplayNote" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" />
+                    </StackPanel>
+                  </Border>
                   <Border x:Name="BestPanel" Style="{StaticResource Panel}">
                     <StackPanel>
                       <TextBlock Text="When you play best" Style="{StaticResource PanelTitle}" />
