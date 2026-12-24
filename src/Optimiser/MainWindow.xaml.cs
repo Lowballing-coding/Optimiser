@@ -49,7 +49,7 @@ public record GameRow(Game Game, bool Running, bool ProfileOn, int? Fps = null)
 {
     public string Limit => $"{Fps}";
     public string LimitName => $"FPS limit for {Game.Name}";
-    public bool CanLimit => App.Hardware?.HasNvidia != false;
+    public bool CanLimit => Fps != null || App.Hardware?.HasNvidia != false;
     public string ProfileTip => ProfileOn ? "The gaming profile switches on while this game runs. Turn off to leave this game out."
                                           : "Turn on to switch on the gaming profile while this game runs.";
 }
@@ -1564,6 +1564,8 @@ public partial class MainWindow : Window
         OptimisationsNav.IsChecked = true;
         var some = SetCandidates.ToList();
         SetList.ItemsSource = new[] { new SetRow("Gaming", some), new SetRow("Everyday", [.. some.Take(2)]) };
+        pickedRow = "High priority for games"; // one that can be tested
+        ShowOptimisations();
         await Save("Optimisations with sets");
         Heat.ShowSample();
         HeatNav.IsChecked = true;
@@ -1572,6 +1574,7 @@ public partial class MainWindow : Window
         LaptopNav.IsChecked = true;
         await Save("Laptop in a mode");
         Laptop.Scroller.ScrollToEnd();
+        Laptop.SideScroller.ScrollToEnd();
         await Save("Laptop further down");
         RGB.ShowSample();
         RgbNav.IsChecked = true;

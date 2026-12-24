@@ -111,7 +111,7 @@
       </ScrollViewer>
 
       <Border Grid.Column="1" Background="{StaticResource Rail}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="SideScroller" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,26,28,28">
             <DockPanel>
               <Grid Width="104" Height="104" Margin="0,0,20,0">
@@ -137,7 +137,7 @@
                 <TextBlock x:Name="GpuHeat" Style="{StaticResource MutedText}" FontSize="13" />
               </StackPanel>
             </DockPanel>
-            <Border Style="{StaticResource Panel}" Padding="0,20,0,0">
+            <Border Style="{StaticResource Panel}" Padding="0,20">
               <StackPanel>
                 <DockPanel>
                   <CheckBox x:Name="BoostSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" Click="OnBoost" AutomationProperties.Name="Cooler Boost" />

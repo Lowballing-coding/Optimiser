@@ -114,7 +114,7 @@ public partial class OverclockPage : UserControl
         GpuName.Text = "NVIDIA GeForce RTX 3070 Ti Laptop GPU";
         ShowCpu("12th Gen Intel(R) Core(TM) i7-12700H");
         (State.Text, StateDot.Fill) = ("Testing. Your games and other GPU apps will be slow until it finishes.", Paint("Warn"));
-        Testing.Visibility = StopButton.Visibility = Visibility.Visible;
+        Controls.Visibility = Testing.Visibility = StopButton.Visibility = Visibility.Visible;
         (Stage.Text, Live.Text, Bar.Value) = ("Testing the memory at +300 MHz", "74 °C   1,785 MHz", 55);
         TuneButton.IsEnabled = CoolButton.IsEnabled = StockButton.IsEnabled = false;
     }

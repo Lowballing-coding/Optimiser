@@ -626,7 +626,13 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <TextBlock x:Name="ReplayState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                      <TextBlock x:Name="ReplayState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
                       <TextBlock x:Name="ReplayNote" Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" />
                     </StackPanel>
                   </Border>

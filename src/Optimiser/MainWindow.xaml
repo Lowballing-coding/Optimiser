@@ -477,7 +477,7 @@
       <ScrollViewer x:Name="GamesScroll" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,0,32,28">
           <TextBlock Style="{StaticResource Hint}" MaxWidth="780" HorizontalAlignment="Left" Margin="0"
-                     Text="Optimiser finds your Steam, Epic, EA, Ubisoft and GOG games by itself. While one is running it switches on the gaming profile from the Optimisations page, and puts your normal settings back when the game closes. Turn a game's switch off if you don't want the gaming profile for it." />
+                     Text="Optimiser finds your Steam, Epic, EA, Ubisoft, GOG, Battle.net and Xbox games by itself. While one is running it switches on the gaming profile from the Optimisations page, and puts your normal settings back when the game closes. Turn a game's switch off if you don't want the gaming profile for it." />
           <TextBlock x:Name="GameCount" Style="{StaticResource GroupTitle}" />
           <TextBlock x:Name="NoGames" Style="{StaticResource MutedText}" Visibility="Collapsed" Margin="2,18,0,0"
                      Text="No games found yet. If you play something, add the folder it's installed in." />
