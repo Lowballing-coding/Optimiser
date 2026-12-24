@@ -460,7 +460,7 @@ Check(Refused(1, 0x0B) && Refused(1, 0x0C) && Refused(14, 4) && Refused(3, 0) &&
 var ggSweep = SteelSeries.SweepFrame(x => Rgb.SweepAt(0, x));
 Check(ggSweep["bitmap"] is int[][] { Length: 132 } picture && picture[0].SequenceEqual([255, 0, 0]) && picture[22].SequenceEqual(picture[0]) && !picture[11].SequenceEqual(picture[0])
       && SteelSeries.Handlers(true).Skip(1).All(h => ggSweep.ContainsKey(h["context-frame-key"]))
-      && SteelSeries.Handlers(true)[^1]["context-frame-key"] == "place23" && SteelSeries.Handlers(false).All(h => h["context-frame-key"] == "colour"),
+      && SteelSeries.Handlers(true)[^1]["context-frame-key"] == "place34" && SteelSeries.Handlers(true).Count(h => h["device-type"] == "rgb-composite-zones") == 35 && SteelSeries.Handlers(false).All(h => h["context-frame-key"] == "colour"),
       "GG's sweep gives every column of keys and every zone of the light bar its own colour");
 Check(new[] { "SteelSeriesGG", "SteelSeriesEngine", "steelseriesprism", "LEDKeeper2" }.All(SteelSeries.Drives) && !SteelSeries.Drives("Optimiser"),
       "leaves the laptop's lights to GG or Mystic Light while either is running");

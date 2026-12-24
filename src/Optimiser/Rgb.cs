@@ -333,12 +333,12 @@ public class SteelSeries : Lighting
 
     static object Rgbs(Color c) => new { red = c.R, green = c.G, blue = c.B };
 
-    // One moment of moving colours: a picture 22 keys wide and 6 high, which GG fits to the keyboard, and 24 places across
+    // One moment of moving colours: a picture 22 keys wide and 6 high, which GG fits to the keyboard, and 35 places across
     // for devices with zones. at gives the colour from the left (0) to the right (1).
     public static Dictionary<string, object> SweepFrame(Func<double, Color> at)
     {
         var row = Enumerable.Range(0, 22).Select(x => at(x / 21.0)).Select(c => new int[] { c.R, c.G, c.B }).ToList();
-        var frame = Enumerable.Range(0, 24).ToDictionary(i => $"place{i}", i => Rgbs(at(i / 23.0)));
+        var frame = Enumerable.Range(0, 35).ToDictionary(i => $"place{i}", i => Rgbs(at(i / 34.0)));
         frame["bitmap"] = Enumerable.Repeat(row, 6).SelectMany(r => r).ToArray();
         return frame;
     }
@@ -351,14 +351,16 @@ public class SteelSeries : Lighting
             { ["device-type"] = device, ["zone"] = zone, ["mode"] = "context-color", ["context-frame-key"] = key };
         string[] zones = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
                           "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
-                          "twenty-one", "twenty-two", "twenty-three", "twenty-four"];
-        // Each zoned type by name, the documented ones plus 4, 6, 7 and 10, which GG also uses but doesn't document. An
-        // MSI laptop's light bar ("MSI AURORA" in GG) is its own device and may sit behind one of those.
-        int[] sizes = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 17, 24];
+                          "twenty-one", "twenty-two", "twenty-three", "twenty-four", "twenty-five", "twenty-six", "twenty-seven",
+                          "twenty-eight", "twenty-nine", "thirty", "thirty-one", "thirty-two", "thirty-three", "thirty-four", "thirty-five"];
+        // Each zoned type by name, the documented ones plus 4, 6, 7 and 10, which GG also uses but doesn't document. The last
+        // is the MSI laptop's light bar ("MSI Aurora" in GG, 35 zones from left to right), read from GG on Peter's GE66.
+        (string Type, int Zones)[] zoned =
+            [.. new[] { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 17, 24 }.Select(n => ($"rgb-{n}-zone", n)), ("rgb-composite-zones", 35)];
         return
         [
             moving ? new() { ["device-type"] = "rgb-per-key-zones", ["mode"] = "bitmap" } : Handler("rgb-per-key-zones", "all", "colour"),
-            .. sizes.SelectMany(n => zones.Take(n).Select((z, i) => Handler($"rgb-{n}-zone", z, moving ? $"place{i * 23 / Math.Max(1, n - 1)}" : "colour"))),
+            .. zoned.SelectMany(d => zones.Take(d.Zones).Select((z, i) => Handler(d.Type, z, moving ? $"place{i * 34 / Math.Max(1, d.Zones - 1)}" : "colour"))),
         ];
     }
 
