@@ -245,11 +245,12 @@ public abstract class Lighting
 // as a "game" with one event whose colour lights every key and every zone.
 public class SteelSeries : Lighting
 {
-    const string Game = "OPTIMISER", Event = "COLOUR";
+    const string Game = "OPTIMISER", Event = "COLOUR", Moving = "SWEEP";
     static readonly string Data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
     static readonly string[] Props = [Path.Combine(Data, @"SteelSeries\SteelSeries Engine 3\coreProps.json"),
                                       Path.Combine(Data, @"SteelSeries\GG\coreProps.json")];
     string? url; // GameSense's address, once Optimiser is signed up
+    readonly HashSet<string> bound = []; // the events GG has been told about since then
     int count;   // a fresh value each time, so GG never skips an event as a repeat
 
     public override string? Missing => Props.Any(File.Exists) || MsiLights.Present ? null : "It isn't running.";
@@ -272,14 +273,12 @@ public class SteelSeries : Lighting
         return running;
     }
 
-    public static volatile bool Sweeping; // the laptop's own lights are showing the sweep, rather than GG one colour at a time
     bool Direct => url == null && MsiLights.On && !Running();
 
     public override void Sweep(long ms)
     {
-        Sweeping = Direct;
-        if (Sweeping) MsiLights.Stream(x => Rgb.SweepAt(ms, x));
-        else base.Sweep(ms);
+        if (Direct) MsiLights.Stream(x => Rgb.SweepAt(ms, x));
+        else Post(Moving, SweepFrame(x => Rgb.SweepAt(ms, x)));
     }
 
     public override void Show(Color c)
@@ -288,8 +287,12 @@ public class SteelSeries : Lighting
         {
             if (Rgb.Colour == Rgb.Rainbow) MsiLights.Stream(_ => c);
             else MsiLights.Show(c);
-            return;
         }
+        else Post(Event, new() { ["colour"] = Rgbs(c) });
+    }
+
+    void Post(string name, Dictionary<string, object> frame)
+    {
         MsiLights.Forget();
         try
         {
@@ -300,14 +303,18 @@ public class SteelSeries : Lighting
                 var address = Address(File.ReadAllText(props)) ?? throw new InvalidOperationException("Its address isn't on this PC, so Optimiser didn't use it.");
                 Rgb.Send(HttpMethod.Post, address + "game_metadata", new Dictionary<string, object>
                     { ["game"] = Game, ["game_display_name"] = "Optimiser", ["developer"] = "Optimiser", ["deinitialize_timer_length_ms"] = 30000 });
-                Rgb.Send(HttpMethod.Post, address + "bind_game_event", new Dictionary<string, object>
-                    { ["game"] = Game, ["event"] = Event, ["value_optional"] = true, ["handlers"] = Handlers() });
+                bound.Clear();
                 url = address;
+            }
+            if (!bound.Contains(name))
+            {
+                Rgb.Send(HttpMethod.Post, url + "bind_game_event", new Dictionary<string, object>
+                    { ["game"] = Game, ["event"] = name, ["value_optional"] = true, ["handlers"] = Handlers(name == Moving) });
+                bound.Add(name);
             }
             Rgb.Send(HttpMethod.Post, url + "game_event", new Dictionary<string, object>
             {
-                ["game"] = Game, ["event"] = Event,
-                ["data"] = new { value = count = count % 100 + 1, frame = new { colour = new { red = c.R, green = c.G, blue = c.B } } },
+                ["game"] = Game, ["event"] = name, ["data"] = new { value = count = count % 100 + 1, frame },
             });
         }
         catch
@@ -324,18 +331,35 @@ public class SteelSeries : Lighting
         url = null;
     }
 
-    // Every key and LED on per-key keyboards, and each zone of zoned devices like mice, headsets and mouse mats.
-    static List<Dictionary<string, string>> Handlers()
+    static object Rgbs(Color c) => new { red = c.R, green = c.G, blue = c.B };
+
+    // One moment of moving colours: a picture 22 keys wide and 6 high, which GG fits to the keyboard, and 24 places across
+    // for devices with zones. at gives the colour from the left (0) to the right (1).
+    public static Dictionary<string, object> SweepFrame(Func<double, Color> at)
     {
-        Dictionary<string, string> Handler(string device, string zone) => new()
-            { ["device-type"] = device, ["zone"] = zone, ["mode"] = "context-color", ["context-frame-key"] = "colour" };
+        var row = Enumerable.Range(0, 22).Select(x => at(x / 21.0)).Select(c => new int[] { c.R, c.G, c.B }).ToList();
+        var frame = Enumerable.Range(0, 24).ToDictionary(i => $"place{i}", i => Rgbs(at(i / 23.0)));
+        frame["bitmap"] = Enumerable.Repeat(row, 6).SelectMany(r => r).ToArray();
+        return frame;
+    }
+
+    // Every key and LED on per-key keyboards, and each zone of zoned devices like mice, headsets and mouse mats: all in one
+    // colour, or each in the colour for its place in SweepFrame.
+    public static List<Dictionary<string, string>> Handlers(bool moving)
+    {
+        Dictionary<string, string> Handler(string device, string zone, string key) => new()
+            { ["device-type"] = device, ["zone"] = zone, ["mode"] = "context-color", ["context-frame-key"] = key };
         string[] zones = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
                           "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
                           "twenty-one", "twenty-two", "twenty-three", "twenty-four"];
         // Each zoned type by name, the documented ones plus 4, 6, 7 and 10, which GG also uses but doesn't document. An
         // MSI laptop's light bar ("MSI AURORA" in GG) is its own device and may sit behind one of those.
         int[] sizes = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 17, 24];
-        return [Handler("rgb-per-key-zones", "all"), .. sizes.SelectMany(n => zones.Take(n).Select(z => Handler($"rgb-{n}-zone", z)))];
+        return
+        [
+            moving ? new() { ["device-type"] = "rgb-per-key-zones", ["mode"] = "bitmap" } : Handler("rgb-per-key-zones", "all", "colour"),
+            .. sizes.SelectMany(n => zones.Take(n).Select((z, i) => Handler($"rgb-{n}-zone", z, moving ? $"place{i * 23 / Math.Max(1, n - 1)}" : "colour"))),
+        ];
     }
 
     // "address" in coreProps.json, only if it's on this PC. The file is in ProgramData, where any program can write.
