@@ -1,0 +1,3 @@
+Home: 0 frames a second, 0.0% of 0.0% still, 47 frames a second, 4.7% of 78.1% moving
+Laptop: 0 frames a second, 0.0% of 0.0% still, 53 frames a second, 0.9% of 9.7% moving
+Shot Trainer: 0 frames a second, 0.6% of 1.2% still, 58 frames a second, 4.4% of 6.9% moving
