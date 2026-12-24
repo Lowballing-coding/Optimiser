@@ -190,7 +190,11 @@ public static class Motion
 public sealed class Loop
 {
     static readonly HashSet<Loop> going = [];
-    static readonly Clock clock = Beat();
+    public static int Beats; // for the CI film, which checks that things move
+
+    static readonly UIElement heart = new();
+    static readonly DependencyProperty BeatProperty = DependencyProperty.Register("Beat", typeof(double), typeof(Loop),
+        new PropertyMetadata(0.0, (_, _) => { Beats++; foreach (var loop in going) loop.Step(); }));
 
     readonly FrameworkElement on;
     readonly DependencyObject what;
@@ -213,9 +217,13 @@ public sealed class Loop
     void Run()
     {
         running = Motion.Live && on.IsVisible ? seconds : 0;
+        var before = going.Count;
         if (running == 0) going.Remove(this);
         else if (going.Add(this)) last = Stopwatch.GetTimestamp();
-        if (going.Count > 0) clock.Controller!.Resume(); else clock.Controller!.Pause();
+        if (before == 0 == (going.Count == 0)) return; // still going, or still not
+        var beat = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(beat, 30);
+        heart.BeginAnimation(BeatProperty, going.Count > 0 ? beat : null);
     }
 
     void Step()
@@ -223,14 +231,5 @@ public sealed class Loop
         var gone = Stopwatch.GetElapsedTime(last).TotalSeconds * Motion.Speed;
         last = Stopwatch.GetTimestamp();
         what.SetValue(property, ((double)what.GetValue(property) + by * gone / running) % by);
-    }
-
-    static Clock Beat()
-    {
-        var beat = new ParallelTimeline(null, TimeSpan.FromSeconds(1), RepeatBehavior.Forever);
-        Timeline.SetDesiredFrameRate(beat, 30);
-        var made = beat.CreateClock();
-        made.CurrentTimeInvalidated += (_, _) => { foreach (var loop in going) loop.Step(); };
-        return made;
     }
 }

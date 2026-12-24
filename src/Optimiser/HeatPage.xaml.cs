@@ -62,13 +62,14 @@ public partial class HeatPage : UserControl
         foreach (var z in zones.Where(z => z.Name is Heat.Cpu or Heat.Gpu)) Reading(z.Name, "{0:0}°", "", z.Celsius, z.Celsius / 100);
         for (var i = 0; i < (fans?.Length ?? 0); i++) Reading($"Fan {i + 1}", "{0:N0}", "RPM", fans![i], fans[i] / 6000.0);
         foreach (var z in zones.Where(z => z.Name is not (Heat.Cpu or Heat.Gpu))) Reading(z.Name, "{0:0}°", "", z.Celsius, z.Celsius / 100);
+        foreach (var (name, gauge) in gauges) if (!name.StartsWith("Fan ") && !zones.Any(z => z.Name == name)) gauge.Say("–"); // it didn't answer this time
         foreach (var (line, name) in new[] { (cpuLine, Heat.Cpu), (gpuLine, Heat.Gpu) })
             if (zones.FirstOrDefault(z => z.Name == name) is { } zone) line.Add((zone.Celsius - 40) / 60);
         Trace.Visibility = Keys.Visibility = zones.Any(z => z.Name == Heat.Cpu) ? Visibility.Visible : Visibility.Collapsed;
         NoReadings.Visibility = zones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         NoReadings.Text = "Windows doesn't report any temperature sensors on this PC.";
         FanNote.Text = fans != null
-            ? "Fans read from MSI's firmware, the same readings MSI Center shows. Stopped is normal when the laptop is cool."
+            ? "Fans read from MSI's firmware, the same readings MSI Center shows. Off is normal when the laptop is cool."
             : "This PC doesn't share its fan speeds with Windows. On MSI laptops MSI Center shows them.";
     }
 

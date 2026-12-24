@@ -1662,12 +1662,15 @@ public partial class MainWindow : Window
         {
             Motion.Force(moving);
             await Task.Delay(1000);
+            var beats = Loop.Beats;
             var (mine, used, clock) = (Drawing().TotalProcessorTime, me.TotalProcessorTime, Stopwatch.StartNew());
             await Task.Delay(5000);
-            return $"{(Drawing().TotalProcessorTime - mine) / clock.Elapsed:P1} of {(me.TotalProcessorTime - used) / clock.Elapsed:P1}";
+            if (Loop.Beats == beats == moving) Environment.Exit(5); // CI fails the run: it should be moving, or it shouldn't
+            var perSecond = (Loop.Beats - beats) / clock.Elapsed.TotalSeconds;
+            return $"{perSecond:0} frames a second, {(Drawing().TotalProcessorTime - mine) / clock.Elapsed:P1} of {(me.TotalProcessorTime - used) / clock.Elapsed:P1}";
         }
         Directory.CreateDirectory(folder);
-        foreach (var page in new[] { home, HeatNav, LaptopNav, TrainerNav })
+        foreach (var page in new[] { home, LaptopNav, TrainerNav })
         {
             page.IsChecked = true;
             if (page == home) Home.ScrollToHome();
