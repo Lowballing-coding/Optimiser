@@ -16,6 +16,7 @@ if (args is ["--idle"]) // the background app the checks slow down and pause
 const string sub = @"Software\OptimiserSelfTest";
 const string key = @"HKEY_CURRENT_USER\" + sub;
 const string state = key + @"\State";
+QuietNight.Clock = () => new(2026, 1, 1, 12, 0, 0); // whatever time the checks run, it isn't a quiet night
 
 Registry.CurrentUser.DeleteSubKeyTree(sub, throwOnMissingSubKey: false);
 using (var k = Registry.CurrentUser.CreateSubKey(sub))
@@ -1217,6 +1218,60 @@ Fans.ForGame(true);
 Fans.UseMode(LaptopMode.SuperBattery);
 Fans.ForGame(false);
 Check(Msi.Current() is (LaptopMode.SuperBattery, false), "a mode picked mid-game stays");
+
+// Quiet nights, with a game open as one starts and ends.
+void Hour(int hour, int minute = 0) => QuietNight.Clock = () => new(2026, 1, 1, hour, minute, 0);
+bool Night(int hour, int minute) { Hour(hour, minute); return QuietNight.Now; }
+Check(!Night(22, 59) && Night(23, 0) && Night(0, 0) && Night(7, 59) && !Night(8, 0), "a quiet night is 11 pm to 8 am");
+Fans.UseMode(LaptopMode.Silent);
+Hour(22);
+Fans.ForGame(true);
+Hour(23);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Balanced, false) && Settings.GetText(Fans.BeforeSetting) == "Silent", "a game goes from Extreme to Balanced at 11 pm");
+Check(Overclock.TopFor(1410) == 1050 && Overclock.TopFor(0) == 0, "and the GPU's top speed comes down, if it has one");
+Hour(8);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Extreme, false) && Overclock.TopFor(1410) == 1410, "and both go back up at 8 am");
+Settings.Set(Fans.GamingSetting, false);
+Hour(23);
+Fans.ForGame(true);
+Hour(8);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Balanced, false), "but with the Extreme switch off, an open game isn't put back in Silent");
+Fans.ForGame(false);
+Check(Msi.Current() is (LaptopMode.Silent, false) && Settings.GetText(Fans.BeforeSetting) == null, "until it closes");
+Hour(23);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Balanced, false), "a game started at night never runs in Silent");
+(ec[Msi.Power], ec[Msi.Fans]) = (0xC1, 0x1D);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Balanced, false), "even if MSI Center put it there");
+Fans.ForGame(false);
+Check(Msi.Current() is (LaptopMode.Silent, false), "and closing it puts your mode back");
+(ec[Msi.Power], ec[Msi.Fans]) = (0xC1, 0x0D); // a restart, and a game opened before your saved mode is back
+Fans.ForGame(true);
+Fans.Restore(playing: true);
+Check(Settings.GetText(Fans.ModeSetting) == "Silent" && Msi.Current() is (LaptopMode.Balanced, false), "a saved Silent doesn't come back on over a game");
+Fans.UseCurve(Fans.Preset("Quiet"));
+(ec[Msi.CpuTemp], ec[Msi.GpuTemp]) = (60, 96);
+Check(!Fans.Guard() && !Fans.Guard() && Fans.Guard() && ec[Msi.Fans] == Msi.Auto, "the 95 °C cut-off still works on a quiet night");
+ec[Msi.GpuTemp] = 60;
+Fans.ForGame(false);
+Check(Msi.Current() is (LaptopMode.Silent, false), "and your mode still comes back after it");
+Fans.UseMode(LaptopMode.Extreme);
+Hour(12);
+Fans.ForGame(true);
+Hour(23);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Balanced, false), "a game in your own Extreme goes to Balanced for the night too");
+Hour(8);
+Fans.ForGame(true);
+Check(Msi.Current() is (LaptopMode.Extreme, false) && Settings.GetText(Fans.BeforeSetting) == null, "and back at 8 am, with the Extreme switch off");
+Settings.Set(QuietNight.Setting, false);
+Check(!QuietNight.Now, "and the switch turns nights off");
+Settings.Set(QuietNight.Setting, true);
+Hour(12);
 Settings.Set(Fans.GamingSetting, false);
 Fans.UseMode(LaptopMode.Extreme);
 
@@ -1275,6 +1330,9 @@ QuietProfile.Cap();
 Check(QuietProfile.Capped, "quiet profile caps boost");
 QuietProfile.Lift();
 Check(!QuietProfile.Capped, "and lifts it, forgetting what it saved");
+QuietProfile.Cap(efficiency: false);
+Check(Settings.GetText(QuietProfile.SavedSetting)?.EndsWith("961cc777-2547-4f9d-8174-7d86181b8a7a") != false, "a game on a quiet night leaves the power mode out of what's put back");
+QuietProfile.Lift();
 
 // Restoring full speed while the profile has boost capped changes what it goes back to.
 var capped = Settings.GetText(QuietProfile.SavedSetting);

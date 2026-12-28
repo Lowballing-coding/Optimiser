@@ -29,6 +29,7 @@ public partial class HeatPage : UserControl
             if (sample) return;
             if (!IsVisible) { timer.Stop(); recent.Clear(); cpuLine.Clear(); gpuLine.Clear(); return; }
             QuietSwitch.IsChecked = Settings.Get(QuietProfile.Setting, false);
+            NightSwitch.IsChecked = Settings.Get(QuietNight.Setting, true);
             WatchSwitch.IsChecked = Settings.Get(Heat.WatchSetting, true);
             ShowQuiet();
             ShowSpikes(Heat.Spikes());
@@ -84,7 +85,7 @@ public partial class HeatPage : UserControl
     }
 
     void ShowQuiet() => QuietState.Text = !Settings.Get(QuietProfile.Setting, false) ? ""
-        : QuietProfile.Capped ? "On now: boost off and Best power efficiency." : "Lifted while a game runs.";
+        : QuietProfile.Capped && App.Watcher?.FullRate != true ? "On now: boost off and Best power efficiency." : "Lifted while a game runs.";
 
     void ShowSpikes(List<Spike> spikes)
     {
@@ -97,6 +98,13 @@ public partial class HeatPage : UserControl
     {
         var on = QuietSwitch.IsChecked == true;
         await Task.Run(() => QuietProfile.Switch(on));
+        ShowQuiet();
+    }
+
+    async void OnNight(object sender, RoutedEventArgs e)
+    {
+        Settings.Set(QuietNight.Setting, NightSwitch.IsChecked == true);
+        await Task.Run(QuietNight.Check);
         ShowQuiet();
     }
 
@@ -120,7 +128,7 @@ public partial class HeatPage : UserControl
         }
         Show([new("CPU", 95), new("GPU", 61), new("TZ00", 48)], [2650, 0]);
         Lag.Visibility = Visibility.Visible;
-        (QuietSwitch.IsChecked, WatchSwitch.IsChecked) = (true, true);
+        (QuietSwitch.IsChecked, NightSwitch.IsChecked, WatchSwitch.IsChecked) = (true, true, true);
         QuietState.Text = "On now: boost off and Best power efficiency.";
         ShowSpikes([new(new DateTime(2026, 11, 24, 23, 41, 0), "CPU", 96, 4, ["MSI.CentralServer 1.8%", "AWCC.UCSubAgent 1.1%", "explorer 0.4%"])]);
     }

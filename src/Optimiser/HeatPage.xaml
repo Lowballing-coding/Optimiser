@@ -53,6 +53,18 @@
           </DockPanel>
         </Border>
 
+        <Border Style="{StaticResource Panel}" Padding="0,16">
+          <DockPanel>
+            <CheckBox x:Name="NightSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" Click="OnNight"
+                      VerticalAlignment="Center" AutomationProperties.Name="Quiet nights" />
+            <StackPanel>
+              <TextBlock Text="Quiet nights, 11 pm to 8 am" FontWeight="SemiBold" FontSize="15" />
+              <TextBlock Style="{StaticResource MutedText}" FontSize="13" Margin="0,6,0,0" MaxWidth="720" HorizontalAlignment="Left" LineHeight="19"
+                         Text="Keeps the fans quieter at night, in games too, by making less heat. Turbo boost is off, games run in MSI's Balanced mode (never Silent, which lets the GPU overheat), and a cooler GPU setting from the Overclock page is held to three quarters of its top speed. Games run a bit slower. Your daytime settings come back at 8 am, when you turn this off and when you close Optimiser." />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
         <TextBlock Text="Heat spikes" Style="{StaticResource GroupTitle}" />
         <Border Style="{StaticResource Panel}" Padding="0,16">
           <DockPanel>

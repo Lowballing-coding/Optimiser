@@ -1293,6 +1293,8 @@ public partial class MainWindow : Window
                 try { Undo(t); }
                 catch (Exception ex) { failed.Add($"{t} ({ex.Message})"); }
             }
+            try { Optimiser.Settings.Set(QuietNight.Setting, false); QuietNight.Check(); }
+            catch (Exception ex) { failed.Add($"Quiet nights ({ex.Message})"); }
             try { if (Optimiser.Settings.Get(QuietProfile.Setting, false)) QuietProfile.Switch(false); } // not a registry change, but part of "everything"
             catch (Exception ex) { failed.Add($"{Tweaks.QuietName} ({ex.Message})"); }
         }, $"Put back the original settings for {tweaks.Count - failed.Count} optimisation{(tweaks.Count == 1 ? "" : "s")}. "
