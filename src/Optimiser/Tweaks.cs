@@ -111,7 +111,7 @@ public static class Tweaks
             TurnOff = () =>
             {
                 Settings.Set(Fans.GamingSetting, false);
-                Fans.ForGame(false);
+                Fans.ForGame(App.Watcher?.FullRate == true);
             },
         },
         new()

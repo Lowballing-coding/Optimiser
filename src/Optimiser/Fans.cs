@@ -121,25 +121,34 @@ public static class Fans
         }
     }
 
+    static LaptopMode forGame = LaptopMode.Extreme; // the one a game was last given
+
+    // Null to leave a game in your own mode, but one that was taken out of Silent never goes back to it while it's open: Silent
+    // holds the fans back so far that the GPU reached 96 °C of its 98 °C limit in Rocket League (Peter's laptop, 2026-12-28).
+    static LaptopMode? ModeForGame() => QuietNight.Now ? LaptopMode.Balanced : Settings.Get(GamingSetting, false) ? LaptopMode.Extreme
+        : Settings.GetText(BeforeSetting) == nameof(LaptopMode.Silent) ? LaptopMode.Balanced : null;
+
     // With "Extreme Performance while gaming" on: MSI's Extreme Performance while a game runs, then the mode from before.
-    // Not on battery, where the laptop holds the GPU back anyway.
+    // Not on battery, where the laptop holds the GPU back anyway. On a quiet night it's Balanced, with the switch on or off, and
+    // a night that starts or ends mid-game moves between the two.
     public static void ForGame(bool playing)
     {
         lock (gate)
         {
             var before = Settings.GetText(BeforeSetting);
-            if (playing)
+            if (playing && ModeForGame() is { } wanted)
             {
-                if (before != null || !Settings.Get(GamingSetting, false) || Stats.OnBattery()) return;
-                if (Msi.Current() is not { Mode: not LaptopMode.Extreme and var mode }) return; // already there, or a mix that's not MSI's
-                Settings.SetText(BeforeSetting, mode.ToString()); // first, so a crash mid-game still gets it put back
-                UseMode(LaptopMode.Extreme, picked: false);
+                if (Msi.Current() is not { Mode: var now } || now == wanted) return; // already there, or a mix that's not MSI's
+                var tooQuiet = now == LaptopMode.Silent && wanted == LaptopMode.Balanced; // even on battery, as the charger can go in mid-game
+                if (!tooQuiet && (Stats.OnBattery() || before != null && now != forGame)) return; // or another was picked in MSI Center mid-game
+                if (before == null) Settings.SetText(BeforeSetting, now.ToString()); // first, so a crash mid-game still gets it put back
+                UseMode(forGame = wanted, picked: false);
             }
             else if (before != null)
             {
                 Settings.SetText(BeforeSetting, null);
-                // Only if it's still in Extreme: a mode picked in MSI Center since, or a restart, stays.
-                if (Enum.TryParse<LaptopMode>(before, out var mode) && Msi.Current() is { Mode: LaptopMode.Extreme }) UseMode(mode, picked: false);
+                // Only if it's still in the game's mode: another picked in MSI Center since, or a restart, stays.
+                if (Enum.TryParse<LaptopMode>(before, out var mode) && Msi.Current() is { Mode: var now } && now == forGame) UseMode(mode, picked: false);
             }
         }
     }
@@ -174,14 +183,15 @@ public static class Fans
     {
         lock (gate)
         {
-            if (playing && Settings.GetText(BeforeSetting) != null)
+            if (playing && Settings.GetText(BeforeSetting) != null && ModeForGame() is { } wanted)
             {
-                UseMode(LaptopMode.Extreme, picked: false);
+                UseMode(forGame = wanted, picked: false);
                 return;
             }
             var curve = Settings.Get(CurveSetting, false);
             if (Settings.Get(KeepSetting, true) && Enum.TryParse<LaptopMode>(Settings.GetText(ModeSetting), out var mode)) UseMode(mode);
             else if (curve && (Settings.Get(KeepSetting, true) || Msi.Current() is { Curve: true })) UseCurve(Saved());
+            if (playing && QuietNight.Now) ForGame(true); // the mode just put back may be Silent
         }
     }
 

@@ -139,7 +139,7 @@ public static class Overclock
             else if (Settings.Get(KeepSetting, false) && Saved is { } saved)
             {
                 using var gpu = NvGpu.Open(out _);
-                gpu?.Set((saved.Core, saved.Memory), saved.Top);
+                gpu?.Set((saved.Core, saved.Memory), TopFor(saved.Top));
             }
         }
         catch { } // the GPU stays at whatever the driver has, which after a restart is stock
@@ -149,14 +149,20 @@ public static class Overclock
     public static int TopNow(NvGpu gpu) => TopOf(Saved, gpu.Offsets);
     public static int TopOf((int Core, int Memory, int Top)? saved, (int, int) now) => saved is { } s && (s.Core, s.Memory) == now ? s.Top : 0;
 
-    // After a sleep, in case the driver forgot the top speed but not the offset, which was only tested up to it.
-    public static void Wake()
+    // A cooler setting's top speed, or three quarters of it on a quiet night, in Nvidia's steps of 15 MHz.
+    // ponytail: a GPU without a cooler setting isn't slowed at night; use its highest clock if one ever needs it
+    public static int TopFor(int top) => QuietNight.Now ? top * 3 / 4 / 15 * 15 : top;
+
+    // After a sleep, in case the driver forgot the top speed but not the offset, which was only tested up to it, and when a
+    // quiet night starts or ends. closing: the daytime speed, as the driver keeps it after Optimiser closes.
+    public static void Wake() => Wake(closing: false);
+    static void Wake(bool closing)
     {
         try
         {
             if (Running || Saved is not { Top: > 0 } saved) return;
             using var gpu = NvGpu.Open(out _);
-            if (gpu != null && TopNow(gpu) > 0) gpu.Set((saved.Core, saved.Memory), saved.Top);
+            if (gpu != null && TopNow(gpu) > 0) gpu.Set((saved.Core, saved.Memory), closing ? saved.Top : TopFor(saved.Top));
         }
         catch { } // a driver that's still waking up
     }
@@ -168,6 +174,7 @@ public static class Overclock
     {
         Stop();
         SpinWait.SpinUntil(() => running == null, TimeSpan.FromSeconds(5));
+        if (QuietNight.Now) Wake(closing: true);
     }
 
     // Puts the GPU back to Nvidia's own clocks and forgets saved offsets.
@@ -195,6 +202,7 @@ public static class Overclock
             {
                 if (boosted) Fans.TryBoost(false);
                 running = null;
+                if (QuietNight.Now) Wake(); // the test leaves the daytime top speed on
             }
         });
     }

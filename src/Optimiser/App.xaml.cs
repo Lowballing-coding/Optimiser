@@ -153,6 +153,7 @@ public partial class App : Application
                 Stutters.Tick();
                 if (++ticks % 5 != 0) return;
                 if (Watcher is { } w) Task.Run(() => KeepDesktopRate(w));
+                Task.Run(QuietNight.Check);
                 Task.Run(() =>
                 {
                     if (Fans.Guard()) Dispatcher.InvokeAsync(() => Notify($"The laptop reached {Fans.TooHot} °C, so Optimiser put the fans back on automatic. "

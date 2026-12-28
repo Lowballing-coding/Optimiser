@@ -34,7 +34,7 @@ public partial class OverclockPage : UserControl
             return;
         }
         GpuName.Text = gpu.Name;
-        var (o, top) = (gpu.Offsets, Overclock.TopNow(gpu));
+        var (o, top) = (gpu.Offsets, Overclock.TopFor(Overclock.TopNow(gpu)));
         (State.Text, StateDot.Fill) = o == (0, 0) ? ("On Nvidia's own clocks.", Paint("Muted"))
                                     : top > 0 ? ($"Running cooler: +{o.Core} MHz, held to {top:N0} MHz.", Paint("Good"))
                                     : ($"Overclocked: +{o.Core} MHz core, +{o.Memory} MHz memory.", Paint("Good"));

@@ -242,9 +242,8 @@ public sealed class GameWatcher : IDisposable
             catch (Exception e) { Warning?.Invoke($"Couldn't switch the laptop's mode for the game. {e.Message}"); }
             try
             {
-                if (!Settings.Get(QuietProfile.Setting, false)) return;
-                if (full) QuietProfile.Lift();
-                else QuietProfile.Cap();
+                QuietProfile.Lift();
+                if (QuietNight.Now || !full && Settings.Get(QuietProfile.Setting, false)) QuietProfile.Cap(efficiency: !full);
             }
             catch (Exception e) { Warning?.Invoke($"Couldn't switch the quiet profile: {e.Message}"); }
         }
@@ -278,6 +277,7 @@ public sealed class GameWatcher : IDisposable
             if (Settings.GetText(SavedPowerMode) == null) Settings.SetText(SavedPowerMode, current.ToString());
             PowerSetActiveOverlayScheme(BestPerformance);
         }
+        if (QuietNight.Now) QuietProfile.Cap(efficiency: false);
     }
 
     // Puts back the power mode from before the last game started, if one was saved.
@@ -353,8 +353,11 @@ public sealed class GameWatcher : IDisposable
         starts.Dispose();
         stops.Dispose();
         if (Settings.Get(DesktopHzSetting, false)) FullRates();
-        QuietProfile.Lift();
-        lock (rates) Fans.ForGame(false);
+        lock (rates) // after a switch that's still going on, which could cap it again
+        {
+            QuietProfile.Lift();
+            Fans.ForGame(false);
+        }
     }
 
     const uint ProcessSetInformation = 0x0200, ProcessQueryLimited = 0x1000, HighPriorityClass = 0x80;

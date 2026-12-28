@@ -167,6 +167,32 @@ public static class Heat
         samples.Count >= 5 && samples[^1].Temp >= 80 && samples[^1].Temp - samples[0].Temp >= 5 && samples[^1].Rpm <= samples[0].Rpm + 100;
 }
 
+// Quiet nights: from 11 pm to 8 am the laptop makes less heat, in games too, so its fans can stay quieter. Turbo boost is off,
+// the GPU's cooler setting is held to a lower top speed, and games get MSI's Balanced rather than Extreme Performance. Not
+// Silent: on Peter's laptop that held the fans back so far that the GPU reached 96 °C and slowed to 210 MHz in a game (2026-12-28).
+public static class QuietNight
+{
+    public const string Setting = "QuietNights";
+    public const int From = 23, To = 8;
+    public static Func<DateTime> Clock = () => DateTime.Now; // the self-checks set the time
+    static readonly object gate = new();
+    static bool applied;
+
+    public static bool Now => Settings.Get(Setting, true) && Clock().Hour is >= From or < To;
+
+    // Every 5 seconds, and when the switch changes: does something only when a night starts or ends.
+    public static void Check()
+    {
+        lock (gate)
+        {
+            if (Now == applied) return;
+            applied = !applied;
+            App.Watcher?.ApplyRates();
+            Overclock.Wake();
+        }
+    }
+}
+
 // The quiet / cool profile: on the desktop the CPU's turbo boost is switched off in the active power plan and Windows'
 // power mode goes to Best power efficiency. Both are put back the moment a game from the list starts, when the switch
 // goes off, and when Optimiser closes. What was there before is saved first, so a crash still gets it put back.
@@ -183,11 +209,12 @@ public static class QuietProfile
     public static void Switch(bool on)
     {
         Settings.Set(Setting, on);
-        if (on) App.Watcher?.ApplyRates();
-        else Lift();
+        if (!on) Lift();
+        App.Watcher?.ApplyRates(); // on a quiet night, off still leaves boost capped
     }
 
-    public static void Cap()
+    // efficiency: false for a game on a quiet night, which only loses turbo boost.
+    public static void Cap(bool efficiency = true)
     {
         lock (gate)
         {
@@ -196,11 +223,12 @@ public static class QuietProfile
             if (PowerReadACValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, out var ac) != 0
                 || PowerReadDCValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, out var dc) != 0) return;
             PowerGetEffectiveOverlayScheme(out var mode);
+            if (!efficiency) mode = Efficiency; // it isn't changed, so Lift mustn't take your own Best power efficiency for this and swap it
             Settings.SetText(SavedSetting, $"{scheme}|{ac}|{dc}|{mode}"); // first, so a crash part-way still puts it back
             PowerWriteACValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, 0); // 0 = boost off
             PowerWriteDCValueIndex(IntPtr.Zero, ref scheme, ref sub, ref boost, 0);
             PowerSetActiveScheme(IntPtr.Zero, ref scheme); // makes the plan's new values take effect
-            PowerSetActiveOverlayScheme(Efficiency);
+            if (efficiency) PowerSetActiveOverlayScheme(Efficiency);
         }
     }
 
