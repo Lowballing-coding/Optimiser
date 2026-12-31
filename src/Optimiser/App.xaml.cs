@@ -153,6 +153,9 @@ public partial class App : Application
                 Stutters.Tick();
                 if (++ticks % 5 != 0) return;
                 if (Watcher is { } w) Task.Run(() => KeepDesktopRate(w));
+                // A game installed since the last look, so it counts as one the first time it's played.
+                if (ticks % 60 == 0 && Watcher is { Playing.Count: 0 } idle)
+                    Task.Run(() => { if (!Games.Find().SequenceEqual(idle.Games)) Dispatcher.InvokeAsync(ScanGames); });
                 Task.Run(() =>
                 {
                     if (Fans.Guard()) Dispatcher.InvokeAsync(() => Notify($"The laptop reached {Fans.TooHot} °C, so Optimiser put the fans back on automatic. "

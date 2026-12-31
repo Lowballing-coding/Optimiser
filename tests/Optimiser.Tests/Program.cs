@@ -466,6 +466,13 @@ Check(ggSweep["bitmap"] is int[][] { Length: 132 } picture && picture[0].Sequenc
       && SteelSeries.BarScript.Count(c => c == '(') == SteelSeries.BarScript.Count(c => c == ')') && SteelSeries.BarScript.Contains("(list one: two:") && SteelSeries.BarScript.Contains(" thirty-five:)")
       && SteelSeries.Handlers(false).All(h => h["context-frame-key"] == "colour"),
       "GG's sweep gives every column of keys and every zone of the light bar its own colour");
+var scripts = Directory.CreateTempSubdirectory("OptimiserScripts").FullName;
+File.WriteAllText(Path.Combine(scripts, "rust.lsp"), "");
+File.WriteAllText(Path.Combine(scripts, "optimiser.lsp"), "");
+Check(SteelSeries.LightsKeys(scripts, ["Rocket League", "Rust"]) && !SteelSeries.LightsKeys(scripts, ["Rocket League"]) && !SteelSeries.LightsKeys(scripts, [])
+      && !SteelSeries.LightsKeys(Path.Combine(scripts, "missing"), ["Rust"]),
+      "leaves the keys to a game that lights them through GG itself");
+Directory.Delete(scripts, recursive: true);
 Check(new[] { "SteelSeriesGG", "SteelSeriesEngine", "steelseriesprism", "LEDKeeper2" }.All(SteelSeries.Drives) && !SteelSeries.Drives("Optimiser"),
       "leaves the laptop's lights to GG or Mystic Light while either is running");
 
