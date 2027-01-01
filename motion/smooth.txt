@@ -1,0 +1,16 @@
+Home, nothing touched: 53 frames a second, longest wait 43 ms, first after 0 ms, 65% of a core
+Home, pointer moving: 55 frames a second, longest wait 42 ms, first after 0 ms, 82% of a core
+Take it apart: 44 frames a second, longest wait 42 ms, first after 1 ms, 108% of a core
+Put it back: 48 frames a second, longest wait 43 ms, first after 1 ms, 140% of a core
+Open Home: 53 frames a second, longest wait 33 ms, first after 0 ms, 77% of a core
+Open Optimisations: 54 frames a second, longest wait 34 ms, first after 2 ms, 144% of a core
+Open Games: 56 frames a second, longest wait 33 ms, first after 1 ms, 146% of a core
+Open Overclock: 38 frames a second, longest wait 132 ms, first after 1 ms, 236% of a core
+Open Laptop: 51 frames a second, longest wait 34 ms, first after 1 ms, 172% of a core
+Open Heat: 53 frames a second, longest wait 42 ms, first after 1 ms, 159% of a core
+Open RGB: 47 frames a second, longest wait 48 ms, first after 2 ms, 304% of a core
+Open Stats: 54 frames a second, longest wait 35 ms, first after 25 ms, 167% of a core
+Open Shot Trainer: 53 frames a second, longest wait 32 ms, first after 2 ms, 131% of a core
+Open Backups: 58 frames a second, longest wait 32 ms, first after 1 ms, 131% of a core
+Open Settings: 58 frames a second, longest wait 36 ms, first after 1 ms, 155% of a core
+Open Home: 47 frames a second, longest wait 47 ms, first after 2 ms, 194% of a core
