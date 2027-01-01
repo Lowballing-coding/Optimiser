@@ -259,7 +259,9 @@ public class SteelSeries : Lighting
     static readonly string Data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
     static readonly string[] Props = [Path.Combine(Data, @"SteelSeries\SteelSeries Engine 3\coreProps.json"),
                                       Path.Combine(Data, @"SteelSeries\GG\coreProps.json")];
+    static readonly string Scripts = Path.Combine(Data, @"SteelSeries\GG\apps\engine\games");
     string? url; // GameSense's address, once Optimiser is signed up
+    bool onKeys; // Optimiser has lit the keys since it signed up
     int count;   // a fresh value each time, so GG never skips an event as a repeat
 
     public override string? Missing => Props.Any(File.Exists) || MsiLights.Present ? null : "It isn't running.";
@@ -289,6 +291,7 @@ public class SteelSeries : Lighting
         Color At(double x) => Rgb.SweepAt(ms, x);
         if (Direct) { MsiLights.Stream(At); return; }
         var address = SignUp();
+        onKeys = true;
         // GG takes about 0.1 s for the keyboard and as long again for the light bar, so they go side by side.
         var bar = Task.Run(() => Post(address, Bar, BarFrame(At)));
         try { Post(address, Moving, SweepFrame(At)); }
@@ -302,8 +305,24 @@ public class SteelSeries : Lighting
             if (Rgb.Shown(Rgb.Colour, Rgb.Playing) == Rgb.Rainbow) MsiLights.Stream(_ => c);
             else MsiLights.Show(c);
         }
-        else Post(SignUp(), Event, new() { ["colour"] = Rgbs(c) });
+        else if (LightsKeys(Scripts, App.Watcher?.Playing.Values.Select(g => g.Name) ?? []))
+        {
+            if (onKeys) Release(); // GG holds on to the sweep's last picture otherwise
+            Post(SignUp(), Bar, BarFrame(_ => c));
+        }
+        else
+        {
+            var address = SignUp();
+            onKeys = true;
+            Post(address, Event, new() { ["colour"] = Rgbs(c) });
+        }
     }
+
+    // A game that lights the keys through GG itself, like Rust, gives GG a script named after it as it starts. With both
+    // lighting them the keys flashed, so they're left to the game, and Optimiser only lights the bar.
+    // ponytail: a game that signs up without a script isn't spotted; look in GG's own list of games if one flashes.
+    public static bool LightsKeys(string scripts, IEnumerable<string> games) =>
+        games.Any(g => File.Exists(Path.Combine(scripts, g.Replace(' ', '_') + ".lsp")));
 
     string SignUp()
     {
@@ -340,8 +359,10 @@ public class SteelSeries : Lighting
     public override void Release()
     {
         MsiLights.Forget();
-        if (url != null) Rgb.Send(HttpMethod.Post, url + "stop_game", new { game = Game });
-        url = null;
+        onKeys = false;
+        if (url is not { } address) return;
+        url = null; // first, so a GG that has moved to a new port is looked up again
+        Rgb.Send(HttpMethod.Post, address + "stop_game", new { game = Game });
     }
 
     static object Rgbs(Color c) => new { red = c.R, green = c.G, blue = c.B };
